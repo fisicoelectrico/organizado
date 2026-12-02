@@ -2916,11 +2916,11 @@ function authScreen(){
     $('#au-go',A).onclick=go;$('#au-pass2',A).onkeydown=enter(go);$('#au-back',A).onclick=()=>{email=($('#au-mail',A).value||'').trim().toLowerCase();stepIn()};
   };
   const stepForgot=()=>{
-    frame(`<p class="lock-hi">Nueva contraseña</p><p class="muted" style="margin:0">Escribe tu correo y te enviamos un enlace para crear una contraseña nueva.</p>${mail()}<p class="pin-msg" id="au-msg" role="status"></p>
-      <button class="btn block" id="au-go">Enviar enlace</button><button class="link" id="au-back" style="color:var(--muted)">Volver</button>`);
+    frame(`<p class="lock-hi">Nueva contraseña</p><p class="muted" style="margin:0">Escribe tu correo y te enviamos un mensaje con un enlace y un código para crear una contraseña nueva.</p>${mail()}<p class="pin-msg" id="au-msg" role="status"></p>
+      <button class="btn block" id="au-go">Enviar enlace y código</button><button class="link" id="au-back" style="color:var(--muted)">Volver</button>`);
     const go=async()=>{if(!readMail())return;const b=$('#au-go',A);busy(b,'Enviando…',true);msg('',false);
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});busy(b,'',false);
-      if(error){msg(errTxt(error));return}msg('Si existe una cuenta con ese correo, te enviamos el enlace. Revisa también spam.',false)};
+      if(error){msg(errTxt(error));return}stepRecCode()};
     $('#au-go',A).onclick=go;$('#au-mail',A).onkeydown=enter(go);$('#au-back',A).onclick=()=>{email=($('#au-mail',A).value||'').trim().toLowerCase();stepIn()};
   };
   const stepLink=()=>{
@@ -2930,6 +2930,22 @@ function authScreen(){
       const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}});busy(b,'',false);
       if(error){msg(errTxt(error));return}stepCode()};
     $('#au-send',A).onclick=go;$('#au-mail',A).onkeydown=enter(go);$('#au-back',A).onclick=()=>{email=($('#au-mail',A).value||'').trim().toLowerCase();stepIn()};
+  };
+  const stepRecCode=()=>{
+    frame(`<p class="lock-hi">Revisa tu correo</p><p class="muted" style="margin:0">Si hay una cuenta con <b>${esc(email)}</b>, le enviamos un mensaje. Escribe aquí el código que trae, o toca el enlace del mensaje.</p>
+      <input class="inp" id="au-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código del correo"><p class="pin-msg" id="au-msg" role="status"></p>
+      <button class="btn block" id="au-ok">Continuar</button><button class="link" id="au-resend" style="color:var(--muted)" disabled>Reenviar en 45 s</button><button class="link" id="au-back" style="color:var(--muted)">Cambiar correo</button>
+      <p class="small muted" style="margin:6px 0 0">Si no llega en un minuto, revisa spam o correo no deseado.</p>`);
+    const inp=$('#au-code',A),btn=$('#au-ok',A),rs=$('#au-resend',A);inp.focus();
+    let n=45;const tm=setInterval(()=>{if(!rs.isConnected){clearInterval(tm);return}n--;if(n<=0){clearInterval(tm);rs.disabled=false;rs.textContent='Reenviar código'}else rs.textContent=`Reenviar en ${n} s`},1000);
+    const go=async()=>{const token=inp.value.replace(/\D/g,'');if(token.length<6){msg('Escribe el código completo.');return}
+      btn.disabled=true;btn.textContent='Verificando…';msg('',false);cloud.recovery=true;
+      const{data,error}=await sb.auth.verifyOtp({email,token,type:'recovery'});
+      if(error||!data.session){cloud.recovery=false;btn.disabled=false;btn.textContent='Continuar';msg(errTxt(error));return}
+      gotSession(data.session)};
+    btn.onclick=go;inp.onkeydown=enter(go);
+    rs.onclick=async()=>{rs.disabled=true;const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error){rs.disabled=false;msg(errTxt(error))}else{msg('Enviamos un mensaje nuevo.',false);n=45;rs.textContent='Reenviar en 45 s'}};
+    $('#au-back',A).onclick=stepForgot;
   };
   const stepCode=()=>{
     frame(`<p class="lock-hi">Revisa tu correo</p><p class="muted" style="margin:0">Enviamos un mensaje a <b>${esc(email)}</b>. Ábrelo y toca el enlace para entrar. Si tu correo trae un código, escríbelo aquí.</p>
@@ -2950,6 +2966,7 @@ function authScreen(){
   stepIn();
 }
 function passSheet(){
+  if($('#pw1'))return;
   openSheet(`<h3>Contraseña de tu cuenta</h3><p style="margin:0 0 12px">Elige una contraseña de al menos 8 caracteres para entrar sin esperar un correo.</p><div class="form">
     <label class="field"><span>Contraseña nueva</span><input class="inp" id="pw1" type="password" autocomplete="new-password"></label>
     <label class="field"><span>Repítela</span><input class="inp" id="pw2" type="password" autocomplete="new-password"></label>
