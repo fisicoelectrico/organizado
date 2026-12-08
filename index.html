@@ -209,6 +209,15 @@ textarea.inp{resize:none;font:inherit}
 .status.ok{background:var(--pos-soft);color:var(--pos)}
 .status.warn{background:var(--warn-soft);color:var(--warn)}
 .status.over{background:var(--neg-soft);color:var(--neg)}
+.status.info{background:var(--brand-soft);color:var(--brand)}
+.dots{display:flex;gap:4px}.dots i{flex:1;height:8px;border-radius:99px;background:var(--surface-2)}.dots i.on{background:var(--pos)}.dots i.next{background:var(--brand)}
+.plan-box{background:var(--brand-soft);border-radius:14px;padding:12px;display:grid;gap:12px}
+.plan-chk{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:600}.plan-chk input{width:auto}
+.plan-res{font-size:13px;line-height:1.5;background:var(--surface);border-radius:10px;padding:10px 12px}
+.cuota{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.cuota:first-child{border-top:0}
+.cuota .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--surface-2);color:var(--muted);flex:none}
+.cuota.done .n{background:var(--pos);color:#fff}.cuota.next .n{background:var(--brand);color:var(--on-brand)}
+.cuota .d{flex:1}.cuota .a{font-variant-numeric:tabular-nums;font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:10px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -717,7 +726,7 @@ function demo(){
   return s;
 }
 if(!S||!Array.isArray(S.movs)){S=demo()}
-function migrate(){(S.deudas||[]).forEach(d=>{d.abonos=d.abonos||[];d.abonos.forEach((a,i)=>{if(!a.id)a.id=d.id+'-'+i+'-'+Math.random().toString(36).slice(2,6)});if(d.prox===undefined)d.prox=null})}
+function migrate(){(S.deudas||[]).forEach(d=>{d.abonos=d.abonos||[];d.abonos.forEach((a,i)=>{if(!a.id)a.id=d.id+'-'+i+'-'+Math.random().toString(36).slice(2,6)});if(d.prox===undefined)d.prox=null;if(d.plan)planSync(d)})}
 migrate();
 if(!Array.isArray(S.activos))S.activos=[];if(!S.perfil)S.perfil=perfilDefault();if(!Array.isArray(S.atajos))S.atajos=[];if(!Array.isArray(S.fijos))S.fijos=[];if(!S.pat)S.pat={invCosto:false,meta:0};if(!Array.isArray(S.metas))S.metas=[];if(!Array.isArray(S.compras))S.compras=[];
 
@@ -754,8 +763,16 @@ function balanceSeries(from,to){
 }
 function deudaSaldo(x){return x.monto-(x.abonos||[]).reduce((a,b)=>a+b.m,0)}
 const daysTo=f=>Math.round((new Date(f+'T12:00')-new Date(today()+'T12:00'))/864e5);
+/* ---- cuotas de una deuda: x.plan={n(0=sin fin),cuota,freq,dia,primera}; las cuotas pagadas son los abonos ---- */
+const FREQ_TXT={mensual:'cada mes',quincenal:'cada 15 días',semanal:'cada semana'};
+function planFecha(p,i){const[y,m,d]=p.primera.split('-').map(Number);
+  if(p.freq==='mensual'){const t=new Date(y,m-1+i,1),u=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(p.dia||d,u));return iso(t)}
+  const t=new Date(y,m-1,d+(p.freq==='quincenal'?15:7)*i);return iso(t)}
+function planPagadas(x){return(x.abonos||[]).length}
+function planCompleto(x){return!!(x.plan&&x.plan.n&&planPagadas(x)>=x.plan.n)}
+function planSync(x){if(!x.plan)return;x.prox=planCompleto(x)?null:planFecha(x.plan,planPagadas(x))}
 function dueInfo(x){
-  if(!x.prox||deudaSaldo(x)<=0)return null;const n=daysTo(x.prox);
+  if(!x.prox||(!(x.plan&&!x.plan.n)&&deudaSaldo(x)<=0))return null;const n=daysTo(x.prox);
   const cls=n<0?'over':n<=3?'warn':'ok';
   const txt=n<0?`Vencido hace ${-n} día${n===-1?'':'s'}`:n===0?'Vence hoy':n===1?'Vence mañana':`Vence en ${n} días`;
   return{n,cls,txt,icon:n<0?'▲':n<=3?'●':'○'};
@@ -995,7 +1012,7 @@ V.deudas={html(){
   return`<div class="stack">
   <div class="kpis" style="grid-template-columns:1fr 1fr 1fr"><div class="kpi"><span>Me deben</span><b class="pos">${fmtC(tot('me_deben'))}</b></div><div class="kpi"><span>Debo</span><b class="neg">${fmtC(tot('debo'))}</b></div><div class="kpi"><span>Neto</span><b>${fmtC(tot('me_deben')-tot('debo'))}</b></div></div>
   <div class="seg"><button data-act="dTab" data-v="me_deben" aria-pressed="${tab==='me_deben'}">Me deben</button><button data-act="dTab" data-v="debo" aria-pressed="${tab==='debo'}">Debo</button></div>
-  <div class="card">${list.length?list.map(x=>{const sal=deudaSaldo(x),p=x.monto?1-sal/x.monto:1,du=dueInfo(x),na=(x.abonos||[]).length;return`<div class="drow"><button class="prow" data-act="verDeuda" data-id="${x.id}"><div class="prow-top"><b>${esc(x.persona)}</b><span class="num ${sal<=0?'muted':tab==='debo'?'neg':'pos'}">${sal<=0?'Saldada':fmt(sal)}</span></div><div class="bar"><i style="width:${Math.min(100,p*100)}%;background:var(--pos)"></i></div><div class="prow-top small muted"><span>${esc(x.nota||'Sin nota')}</span><span class="num">${pctTxt(Math.max(0,p))} pagado</span></div>${du?`<div class="prow-top small"><span class="status ${du.cls}">${du.icon} ${du.txt}</span><span class="muted">Pago estimado: ${dayLabel(x.prox)}</span></div>`:''}</button><div class="drow-act">${sal>0?`<button class="btn sm" data-act="abonar" data-id="${x.id}">${tab==='debo'?'+ Registrar abono':'+ Registrar pago recibido'}</button>`:''}<button class="btn sm ghost" data-act="verDeuda" data-id="${x.id}">${na?`Ver abonos (${na})`:'Ver detalle'}</button></div></div>`}).join(''):`<div class="empty">${tab==='debo'?'No tienes deudas registradas.':'Nadie te debe por ahora.'}</div>`}</div>
+  <div class="card">${list.length?list.map(x=>{const sal=deudaSaldo(x),p=x.monto?1-sal/x.monto:1,du=dueInfo(x),na=(x.abonos||[]).length,pl=x.plan,pg=na;return`<div class="drow"><button class="prow" data-act="verDeuda" data-id="${x.id}"><div class="prow-top"><b>${esc(x.persona)}</b><span class="num ${sal<=0?'muted':tab==='debo'?'neg':'pos'}">${sal<=0?'Saldada':fmt(sal)}</span></div>${pl&&pl.n&&pl.n<=24?`<div class="dots">${Array.from({length:pl.n},(_,i)=>`<i class="${i<pg?'on':i===pg?'next':''}"></i>`).join('')}</div>`:`<div class="bar"><i style="width:${Math.min(100,Math.max(0,p)*100)}%;background:var(--pos)"></i></div>`}<div class="prow-top small muted">${pl?`<span><b style="color:var(--ink)">Cuota ${Math.min(pg+1,pl.n||pg+1)}${pl.n?' de '+pl.n:' · sin fin'}</b> · ${fmt(pl.cuota)} ${FREQ_TXT[pl.freq]}</span><span>${esc(x.nota||'')}</span>`:`<span>${esc(x.nota||'Sin nota')}</span><span class="num">${pctTxt(Math.max(0,p))} pagado</span>`}</div>${du?`<div class="prow-top small"><span class="status ${du.cls}">${du.icon} ${du.txt}</span><span class="muted">Pago estimado: ${dayLabel(x.prox)}</span></div>`:''}</button><div class="drow-act">${(x.plan?!planCompleto(x):sal>0)?`<button class="btn sm" data-act="abonar" data-id="${x.id}">${x.plan?'Pagar cuota '+Math.min(na+1,x.plan.n||na+1):tab==='debo'?'+ Registrar abono':'+ Registrar pago recibido'}</button>`:''}<button class="btn sm ghost" data-act="verDeuda" data-id="${x.id}">${x.plan?'Ver cuotas':na?`Ver abonos (${na})`:'Ver detalle'}</button></div></div>`}).join(''):`<div class="empty">${tab==='debo'?'No tienes deudas registradas.':'Nadie te debe por ahora.'}</div>`}</div>
   <button class="btn block" data-act="newDeuda">${tab==='debo'?'Registrar una deuda':'Registrar un préstamo que hice'}</button></div>`;
 }};
 
@@ -1773,42 +1790,80 @@ function autoPpto(){
   confirmSheet('Presupuesto con tu promedio',`Se pondrá como límite el promedio de ${monthLabel(ms[0])} a ${monthLabel(ms[2])}, redondeado a $10.000, en ${sug.length} categorías:<br><br>${sug.slice(0,8).map(([c,v])=>`${esc(c)}: <b>${fmt(v)}</b>`).join('<br>')}${sug.length>8?'<br>…':''}`,'Aplicar',()=>{sug.forEach(([c,v])=>S.ppto[c]=v);save();render();toast('Presupuesto actualizado')});
 }
 function deudaForm(editId){
-  const x=editId?S.deudas.find(d=>d.id===editId):null,tipo=x?x.tipo:UI.dTab;
+  const x=editId?S.deudas.find(d=>d.id===editId):null,tipo=x?x.tipo:UI.dTab,pl=x&&x.plan?x.plan:null;
   openSheet(`<h3>${x?'Editar '+(tipo==='debo'?'deuda':'préstamo'):tipo==='debo'?'Nueva deuda':'Nuevo préstamo que hice'}</h3><div class="form">
     <label class="field"><span>${tipo==='debo'?'¿A quién le debes?':'¿Quién te debe?'}</span><input class="inp" id="d-p" autocomplete="off" value="${esc(x?x.persona:'')}"></label>
     <label class="field"><span>Monto total</span><input class="inp" id="d-m" inputmode="numeric" placeholder="0" value="${x?fmtTyping(String(x.monto)):''}"></label>
-    <div class="row2"><label class="field"><span>Fecha del préstamo</span><input class="inp" type="date" id="d-f" value="${x?x.f:today()}"></label><label class="field"><span>Fecha estimada de pago</span><input class="inp" type="date" id="d-prox" value="${x&&x.prox?x.prox:''}"></label></div>
+    <div class="row2"><label class="field"><span>Fecha del préstamo</span><input class="inp" type="date" id="d-f" value="${x?x.f:today()}"></label><label class="field" id="d-proxw"><span>Fecha estimada de pago</span><input class="inp" type="date" id="d-prox" value="${x&&!x.plan&&x.prox?x.prox:''}"></label></div>
+    <div class="field"><span>¿Cómo la vas a pagar?</span><div class="seg" style="margin:0"><button type="button" id="d-m1" aria-pressed="${!pl}">Pago libre / único</button><button type="button" id="d-m2" aria-pressed="${!!pl}">En cuotas</button></div></div>
+    <div class="plan-box" id="d-plan" ${pl?'':'hidden'}>
+      <div class="row2"><label class="field"><span>Número de cuotas</span><input class="inp" type="number" min="2" max="360" id="d-n" value="${pl&&pl.n?pl.n:6}"></label><label class="field"><span>Valor de cada cuota</span><input class="inp" id="d-cv" inputmode="numeric" placeholder="auto" value="${pl?fmtTyping(String(pl.cuota)):''}"></label></div>
+      <label class="plan-chk"><input type="checkbox" id="d-inf" ${pl&&!pl.n?'checked':''}> Sin fin: te recuerda cada vez hasta que tú la cierres</label>
+      <div class="field"><span>Frecuencia</span><div class="chips">${['mensual','quincenal','semanal'].map(f=>`<button type="button" class="chip" data-fq="${f}" aria-pressed="${(pl?pl.freq:'mensual')===f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}</div></div>
+      <div class="row2"><label class="field" id="d-diaw"><span>Día de pago del mes</span><input class="inp" type="number" min="1" max="31" id="d-dia" value="${pl&&pl.dia?pl.dia:16}"></label><label class="field" id="d-1w"><span>Primera cuota</span><input class="inp" type="date" id="d-1" value="${pl?pl.primera:''}"></label></div>
+      <div class="plan-res" id="d-res"></div></div>
     <label class="field"><span>Nota</span><input class="inp" id="d-n" placeholder="Opcional" value="${esc(x?x.nota:'')}"></label>
     ${x?'':`<label class="field"><span>Registrar el movimiento en</span><select class="inp" id="d-c"><option value="">No registrar movimiento</option>${S.cuentas.map(c=>`<option>${esc(c.nombre)}</option>`).join('')}</select></label>`}
-    <p class="small muted" style="margin:0">Con la fecha estimada de pago, la app te avisa al abrirla cuando falten 7 días o menos, y si ya se venció.</p>
+    <p class="small muted" style="margin:0">Con la fecha de pago, la app te avisa al abrirla cuando falten 7 días o menos, y si ya se venció.</p>
     <p class="err" id="d-err"></p><button class="btn block" id="d-ok">Guardar</button>${x?'<button class="btn block ghost" id="d-back">Volver</button>':''}</div>`,()=>{
     const i=$('#d-m');i.oninput=()=>i.value=fmtTyping(i.value);
+    let modo=pl?'cuotas':'unico',fq=pl?pl.freq:'mensual',cvTocado=!!pl;
+    const cv=$('#d-cv');cv.oninput=()=>{cvTocado=!!cv.value.trim();cv.value=fmtTyping(cv.value);planRes()};
+    const primeraAuto=()=>{if(fq==='mensual'){const dia=Math.min(31,Math.max(1,+$('#d-dia').value||1)),h=new Date(),t=new Date(h.getFullYear(),h.getMonth(),1),u=k=>new Date(t.getFullYear(),t.getMonth()+k+1,0).getDate();let c=new Date(t.getFullYear(),t.getMonth(),Math.min(dia,u(0)));if(iso(c)<today())c=new Date(t.getFullYear(),t.getMonth()+1,Math.min(dia,u(1)));return iso(c)}
+      const h=new Date();return iso(new Date(h.getFullYear(),h.getMonth(),h.getDate()+(fq==='quincenal'?15:7)))};
+    const planRes=()=>{const inf=$('#d-inf').checked,n=Math.max(2,+$('#d-n').value||2),m=parseAmt(i.value);
+      $('#d-n').disabled=inf;$('#d-diaw').hidden=fq!=='mensual';$('#d-1w').hidden=fq==='mensual';
+      if(!cvTocado||!cv.value.trim())cv.placeholder=!inf&&m?fmt(Math.round(m/n)):'valor';
+      const q=parseAmt(cv.value)||(!inf&&m?Math.round(m/n):0),pr=fq==='mensual'?primeraAuto():($('#d-1').value||primeraAuto());
+      if(!q){$('#d-res').innerHTML='Escribe el monto total para calcular las cuotas.';return}
+      const pp={freq:fq,dia:fq==='mensual'?Math.min(31,Math.max(1,+$('#d-dia').value||1)):null,primera:pr};
+      $('#d-res').innerHTML=inf?`Te recordaré <b>${FREQ_TXT[fq]}</b>, empezando el <b>${dayLabel(pr)}</b>, hasta que cierres la deuda.`:`<b>${n} cuotas de ${fmt(q)}</b> ${FREQ_TXT[fq]}.<br>Primeras: ${[0,1,2].filter(k=>k<n).map(k=>dayLabel(planFecha(pp,k))).join(', ')}${n>3?'…':''}<br>Última: <b>${dayLabel(planFecha(pp,n-1))} ${planFecha(pp,n-1).slice(0,4)}</b>. Al pagarla, la deuda se cierra sola.`};
+    const setModo=m=>{modo=m;$('#d-m1').setAttribute('aria-pressed',m==='unico');$('#d-m2').setAttribute('aria-pressed',m==='cuotas');$('#d-plan').hidden=m!=='cuotas';$('#d-proxw').hidden=m==='cuotas';planRes()};
+    $('#d-m1').onclick=()=>setModo('unico');$('#d-m2').onclick=()=>setModo('cuotas');
+    $$('[data-fq]').forEach(b=>b.onclick=()=>{fq=b.dataset.fq;$$('[data-fq]').forEach(o=>o.setAttribute('aria-pressed',o===b));if(fq!=='mensual'&&!$('#d-1').value)$('#d-1').value=primeraAuto();planRes()});
+    ['#d-n','#d-dia','#d-1'].forEach(k=>$(k).oninput=planRes);$('#d-inf').onchange=planRes;i.addEventListener('input',planRes);
+    setModo(modo);
     const back=$('#d-back');if(back)back.onclick=()=>verDeuda(x.id);
     $('#d-ok').onclick=()=>{const p=$('#d-p').value.trim(),m=parseAmt(i.value),f=$('#d-f').value||today(),prox=$('#d-prox').value||null,nota=$('#d-n').value.trim();
       if(!p||!m){$('#d-err').textContent='Escribe el nombre y un monto.';return}
-      if(x){Object.assign(x,{persona:p,monto:m,f,prox,nota});save();render();toast('Cambios guardados');verDeuda(x.id);return}
+      let plan=null;
+      if(modo==='cuotas'){const inf=$('#d-inf').checked,n=inf?0:Math.round(+$('#d-n').value),q=parseAmt(cv.value)||(n?Math.round(m/n):0);
+        if(!inf&&(!n||n<2)){$('#d-err').textContent='Escribe cuántas cuotas son (mínimo 2) o marca «Sin fin».';return}
+        if(!q){$('#d-err').textContent='Escribe el valor de cada cuota.';return}
+        const pr=fq==='mensual'?primeraAuto():$('#d-1').value;if(!pr){$('#d-err').textContent='Elige la fecha de la primera cuota.';return}
+        const dia=fq==='mensual'?Math.min(31,Math.max(1,+$('#d-dia').value||1)):null;
+        plan={n,cuota:q,freq:fq,dia,primera:pr};
+        if(x&&x.plan&&x.plan.freq===fq&&x.plan.primera&&fq==='mensual'&&x.plan.dia===dia)plan.primera=x.plan.primera}
+      if(x){Object.assign(x,{persona:p,monto:m,f,prox:plan?null:prox,nota});if(plan)x.plan=plan;else delete x.plan;planSync(x);save();render();toast('Cambios guardados');verDeuda(x.id);return}
       const c=$('#d-c').value;
-      S.deudas.push({id:Date.now(),persona:p,tipo,monto:m,f,prox,nota,abonos:[]});
+      const nd={id:Date.now(),persona:p,tipo,monto:m,f,prox:plan?null:prox,nota,abonos:[]};if(plan){nd.plan=plan;planSync(nd)}S.deudas.push(nd);
       if(c){const cat=ensureCat('Prestamo','ambos');S.movs.push({id:nextId(),f,m:tipo==='debo'?m:-m,c,cat,con:(tipo==='debo'?'Préstamo de ':'Préstamo a ')+p,r:null})}
       save();closeSheet();render()};
   });
 }
+function planDetalleHTML(x){const p=x.plan,pg=planPagadas(x),tot=p.n||pg+3,ab=[...(x.abonos||[])].sort((a,b)=>a.f.localeCompare(b.f));
+  const filas=Array.from({length:Math.min(tot,p.n?p.n:pg+3)},(_,i)=>{const f=planFecha(p,i),hecho=i<pg,sig=i===pg,du=sig?dueInfo(x):null;
+    return`<div class="cuota ${hecho?'done':sig?'next':''}"><span class="n">${hecho?'✓':i+1}</span><span class="d">${dayLabel(f)} ${f.slice(0,4)}${du?` <span class="status ${du.cls}">${du.txt}</span>`:''}${hecho&&ab[i]?` <span class="small muted">· pagada ${dayLabel(ab[i].f)}</span>`:''}</span><span class="a ${hecho?'muted':''}">${fmt(hecho&&ab[i]?ab[i].m:p.cuota)}</span></div>`}).join('');
+  return`<div class="prow-top" style="margin:4px 0 2px"><b>Calendario de cuotas</b><span class="status info">${p.n?pg+'/'+p.n+' pagadas':pg+(pg===1?' pagada':' pagadas')+' · sin fin'}</span></div><p class="small muted" style="margin:0 0 6px">${p.n?p.n+' cuotas':'Sin fin'} de ${fmt(p.cuota)} ${FREQ_TXT[p.freq]}${p.freq==='mensual'?', el día '+(p.dia||p.primera.slice(8)*1):''}</p><div class="list" style="margin-bottom:14px">${filas}${!p.n?'<div class="small muted" style="padding:8px 0">…y así hasta que cierres la deuda.</div>':''}</div>`}
 function verDeuda(id){
   const x=S.deudas.find(d=>d.id===id);if(!x)return;const sal=deudaSaldo(x),du=dueInfo(x);
   const ab=[...(x.abonos||[])].sort((a,b)=>b.f.localeCompare(a.f));
   openSheet(`<h3>${esc(x.persona)}</h3>
     <div class="kpis" style="grid-template-columns:1fr 1fr 1fr"><div class="kpi"><span>Monto</span><b>${fmtC(x.monto)}</b></div><div class="kpi"><span>Abonado</span><b class="pos">${fmtC(x.monto-sal)}</b></div><div class="kpi"><span>Saldo</span><b class="${sal>0?'neg':''}">${fmtC(Math.max(0,sal))}</b></div></div>
     <p class="small muted" style="margin:12px 0 4px">${x.tipo==='debo'?'Deuda':'Préstamo'} del ${dayLabel(x.f)} ${x.f.slice(0,4)}${x.nota?' · '+esc(x.nota):''}</p>
+    ${x.plan?planDetalleHTML(x):''}
     <div class="prow-top" style="margin-bottom:14px;align-items:center"><span class="small">${x.prox?`Pago estimado: <b>${dayLabel(x.prox)} ${x.prox.slice(0,4)}</b>`:'<span class="muted">Sin fecha estimada de pago</span>'}</span>${du?`<span class="status ${du.cls}">${du.icon} ${du.txt}</span>`:sal<=0?'<span class="status ok">✓ Saldada</span>':''}</div>
     <div class="prow-top" style="margin-bottom:6px"><b>Abonos</b><span class="small muted">Toca uno para editarlo o eliminarlo</span></div>
     <div class="list">${ab.length?ab.map(a=>{const mv=a.movId&&S.movs.find(y=>y.id===a.movId);return`<button class="abono" data-ab="${esc(a.id)}"><span class="mov-main"><span class="mov-t">${fmt(a.m)}</span><span class="mov-s">${dayLabel(a.f)} ${a.f.slice(0,4)}${mv?' · registrado en '+esc(mv.c):''}</span></span><span class="edit">Editar</span></button>`}).join(''):'<div class="empty">Sin abonos todavía.</div>'}</div>
     <div class="stack" style="margin-top:16px">
-      ${sal>0?`<button class="btn block" id="v-add">${x.tipo==='debo'?'+ Registrar abono':'+ Registrar pago recibido'}</button>`:''}
-      <button class="btn block ghost" id="v-edit">Editar datos y fecha de pago</button>
+      ${(x.plan?!planCompleto(x):sal>0)?`<button class="btn block" id="v-add">${x.plan?'Pagar cuota '+(planPagadas(x)+1)+(x.plan.n?' de '+x.plan.n:''):x.tipo==='debo'?'+ Registrar abono':'+ Registrar pago recibido'}</button>`:''}
+      <button class="btn block ghost" id="v-edit">${x.plan?'Editar datos y plan de cuotas':'Editar datos y fecha de pago'}</button>
+      ${x.plan&&x.plan.n?'':x.plan?`<button class="btn block ghost" id="v-close">Cerrar deuda (ya no hay más cuotas)</button>`:''}
       <button class="btn block ghost" id="v-del" style="color:var(--neg)">Eliminar ${x.tipo==='debo'?'deuda':'préstamo'}</button></div>`,()=>{
     $$('[data-ab]').forEach(el=>el.onclick=()=>abonoForm(id,el.dataset.ab));
     const add=$('#v-add');if(add)add.onclick=()=>abonoForm(id,null);
     $('#v-edit').onclick=()=>deudaForm(id);
+    const vc=$('#v-close');if(vc)vc.onclick=()=>{if(vc.dataset.armed){S.deudas=S.deudas.filter(y=>y.id!==id);save();closeSheet();render();toast('Deuda cerrada')}else{vc.dataset.armed=1;vc.textContent='Toca de nuevo para cerrar'}};
     const d=$('#v-del');d.onclick=()=>{if(d.dataset.armed){S.deudas=S.deudas.filter(y=>y.id!==id);save();closeSheet();render();toast('Eliminado')}else{d.dataset.armed=1;d.textContent='Toca de nuevo para eliminar'}};
   });
 }
@@ -1817,14 +1872,15 @@ function abonoForm(id,abId){
   const a=abId?x.abonos.find(b=>b.id===abId):null;
   const mv=a&&a.movId?S.movs.find(y=>y.id===a.movId):null;
   const sal=deudaSaldo(x)+(a?a.m:0);
-  openSheet(`<h3>${a?'Editar abono':x.tipo==='debo'?'Registrar abono':'Registrar pago recibido'}</h3>
+  const pl=x.plan,nq=planPagadas(x)+1,ultima=!!(pl&&pl.n&&!a&&nq>=pl.n);
+  openSheet(`<h3>${a?'Editar abono':pl?'Pagar cuota '+nq+(pl.n?' de '+pl.n:''):x.tipo==='debo'?'Registrar abono':'Registrar pago recibido'}</h3>
     <p class="small muted" style="margin:-6px 0 14px">${esc(x.persona)} · saldo ${a?'antes de este abono':'pendiente'}: <b class="num">${fmt(sal)}</b></p>
     <div class="form">
-      <div class="row2"><label class="field"><span>Monto</span><input class="inp" id="a-m" inputmode="numeric" placeholder="0" value="${a?fmtTyping(String(a.m)):sal>0?fmtTyping(String(Math.round(sal))):''}"></label><label class="field"><span>Fecha</span><input class="inp" type="date" id="a-f" value="${a?a.f:today()}"></label></div>
+      <div class="row2"><label class="field"><span>Monto</span><input class="inp" id="a-m" inputmode="numeric" placeholder="0" value="${a?fmtTyping(String(a.m)):pl?fmtTyping(String(pl.n&&nq>=pl.n?Math.max(0,Math.round(sal)):pl.cuota)):sal>0?fmtTyping(String(Math.round(sal))):''}"></label><label class="field"><span>Fecha</span><input class="inp" type="date" id="a-f" value="${a?a.f:today()}"></label></div>
       ${a?(mv?`<p class="small muted" style="margin:0">Este abono también está registrado como movimiento en <b>${esc(mv.c)}</b>. Los cambios se aplican a los dos.</p>`:''):`<label class="field"><span>Registrar el movimiento en</span><select class="inp" id="a-c"><option value="">No registrar movimiento</option>${S.cuentas.map(c=>`<option>${esc(c.nombre)}</option>`).join('')}</select></label>
-      <label class="field"><span>Próxima fecha estimada de pago</span><input class="inp" type="date" id="a-prox" value="${x.prox||''}"></label>`}
+      ${pl?`<div class="plan-res">${ultima?'<b>🎉 Es la última cuota.</b> Al registrarla, la deuda queda saldada y se quita de tu lista. Los movimientos que registraste se conservan.':`Al registrarla, la próxima cuota (<b>${nq+1}${pl.n?' de '+pl.n:''}</b>) queda para el <b>${dayLabel(planFecha(pl,nq))}</b> y la app te avisa 7 días antes.`}</div>`:`<label class="field"><span>Próxima fecha estimada de pago</span><input class="inp" type="date" id="a-prox" value="${x.prox||''}"></label>`}`}
       <p class="err" id="a-err"></p>
-      <button class="btn block" id="a-ok">${a?'Guardar cambios':'Agregar abono'}</button>
+      <button class="btn block" id="a-ok">${a?'Guardar cambios':ultima?'Registrar y cerrar deuda':pl?'Registrar cuota':'Agregar abono'}</button>
       ${a?`<button class="btn block ghost" id="a-del" style="color:var(--neg)">Eliminar abono</button>`:''}
       <button class="btn block ghost" id="a-back">Volver</button></div>`,()=>{
     const i=$('#a-m');i.oninput=()=>i.value=fmtTyping(i.value);
@@ -1833,9 +1889,9 @@ function abonoForm(id,abId){
       if(a){a.m=m;a.f=f;if(mv){mv.m=x.tipo==='debo'?-m:m;mv.f=f}toast('Abono actualizado')}
       else{const c=$('#a-c').value,nb={id:'a'+Date.now().toString(36),f,m};
         if(c){const cat=x.tipo==='debo'?ensureCat('Pago','gasto'):ensureCat('Cobro','ingreso');const mid=nextId();S.movs.push({id:mid,f,m:x.tipo==='debo'?-m:m,c,cat,con:(x.tipo==='debo'?'Abono a ':'Abono de ')+x.persona,r:null});nb.movId=mid}
-        x.abonos.push(nb);const np=$('#a-prox').value;x.prox=np||null;toast('Abono registrado')}
-      save();render();verDeuda(id)};
-    const d=$('#a-del');if(d)d.onclick=()=>{if(d.dataset.armed){x.abonos=x.abonos.filter(b=>b.id!==abId);if(mv)S.movs=S.movs.filter(y=>y.id!==mv.id);save();render();toast(mv?'Abono y movimiento eliminados':'Abono eliminado');verDeuda(id)}else{d.dataset.armed=1;d.textContent=mv?'Toca de nuevo: se borra también el movimiento':'Toca de nuevo para eliminar'}};
+        x.abonos.push(nb);if(pl){planSync(x);if(planCompleto(x)){S.deudas=S.deudas.filter(y=>y.id!==id);save();closeSheet();render();toast('🎉 Deuda saldada y cerrada: '+x.persona);return}toast('Cuota '+nq+' registrada · próxima '+dayLabel(x.prox))}else{const np=$('#a-prox').value;x.prox=np||null;toast('Abono registrado')}}
+      if(pl)planSync(x);save();render();verDeuda(id)};
+    const d=$('#a-del');if(d)d.onclick=()=>{if(d.dataset.armed){x.abonos=x.abonos.filter(b=>b.id!==abId);if(mv)S.movs=S.movs.filter(y=>y.id!==mv.id);planSync(x);save();render();toast(mv?'Abono y movimiento eliminados':'Abono eliminado');verDeuda(id)}else{d.dataset.armed=1;d.textContent=mv?'Toca de nuevo: se borra también el movimiento':'Toca de nuevo para eliminar'}};
   });
 }
 function cuentaForm(i){
@@ -2183,7 +2239,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.9';
+const APP_VERSION='2.11';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2242,6 +2298,7 @@ function swipeHint(){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.11',f:'2026-12-08',items:['Nuevo: <b>deudas en cuotas</b>. Al crear una deuda elige «En cuotas»: número de cuotas (o sin fin), valor, frecuencia (mensual, quincenal o semanal) y el día de pago, por ejemplo el 16.','La lista muestra «Cuota 3 de 6» con su progreso y el botón «Pagar cuota». Al pagar, la próxima fecha se programa sola y los avisos la usan. Al pagar la última, la deuda se cierra.','Las deudas que ya tenías no cambian: siguen con abonos libres.']},
   {v:'2.9',f:'2026-11-10',items:['Nuevo: <b>notificaciones</b>. En Más › Notificaciones activa el interruptor y la app te avisa de los pagos que vencen en los próximos 7 días, los que ya se pasaron y los pagos fijos por confirmar.','Los avisos llegan con la app abierta o en segundo plano. En Chrome (Android y computador) con la app instalada también pueden llegar con la app cerrada.']},
   {v:'2.8',f:'2026-11-07',items:['Acceso directo en Android: mantén pulsado el ícono de la app y toca <b>Dictar movimiento</b> para abrir el dictado directo.']},
   {v:'2.7',f:'2026-11-07',items:['Nuevo: <b>dicta tus movimientos</b>. Toca el micrófono (arriba, o «Dictar» al registrar) y di, por ejemplo: «gasté 70 mil en Bancolombia en la categoría almuerzo, de tipo lujo». La app entiende monto, cuenta, categoría, tipo y fecha (hoy si no la dices).','Nunca guarda sola: te muestra lo que entendió en una tarjeta editable, marca en rojo lo que falta y en amarillo lo que dudó, y tú tocas Guardar.']},
