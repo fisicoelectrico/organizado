@@ -136,6 +136,12 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .acct.add::after{display:none}
 
 /* KPI tiles */
+.resumen{padding:4px 14px}
+.rs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 0;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.rs-row+.rs-row{border-top:1px solid var(--line)}
+.rs-l{display:flex;flex-direction:column;min-width:0;font-weight:700}
+.rs-l small{font-weight:500;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-row b{font-size:17px;font-weight:800;white-space:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kpi{background:var(--surface);border-radius:var(--r-sm);padding:11px 12px;box-shadow:var(--shadow);min-width:0}
 .kpi span{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
@@ -778,6 +784,13 @@ function dueInfo(x){
   return{n,cls,txt,icon:n<0?'▲':n<=3?'●':'○'};
 }
 function alertas(){return S.deudas.map(x=>({x,d:dueInfo(x)})).filter(a=>a.d&&a.d.n<=7).sort((a,b)=>a.d.n-b.d.n)}
+/* ---- resumen: pagos de los próximos 7 días (deudas que debo + pagos fijos de gasto) ---- */
+function pagosSemana(){
+  const t=today(),lim=addDays(t,7),items=[];
+  for(const x of S.deudas){if(x.tipo!=='debo')continue;const d=dueInfo(x);if(!d||d.n>7)continue;const s=deudaSaldo(x);const m=x.plan&&x.plan.cuota?Math.min(x.plan.cuota,s):s;if(m>0)items.push({n:x.persona,f:x.prox,m,go:'deudas'})}
+  for(const fj of S.fijos||[]){if(fj.pausa||!(fj.m<0))continue;const k=fj.ult?addMonth(fj.ult,1):fj.desde,f=fijoFecha(fj,k);if(f<=lim&&k<=addMonth(curMonth(),1))items.push({n:fj.con,f,m:-fj.m,go:'fijos'})}
+  items.sort((a,b)=>a.f.localeCompare(b.f));return{items,total:items.reduce((a,x)=>a+x.m,0)};
+}
 function alertaTxt(a){return a.x.tipo==='debo'?`Pagar a ${a.x.persona}`:`${a.x.persona} debe pagarte`}
 
 /* ============ UI estado ============ */
@@ -832,6 +845,11 @@ V.inicio={html(){
     ${o.spark?'<div class="hero-spark"><canvas id="c-spark" aria-label="Saldo de los últimos 90 días"></canvas></div>':'<div style="height:14px"></div>'}
     <div class="hero-flow"><div><span>Entró</span><b>+${fmtC(st.ing)}</b></div><div><span>Salió</span><b>−${fmtC(st.egr)}</b></div><div><span>Ahorro del mes</span><b>${ah===null?'—':pctTxt(ah)}</b></div></div>
   </section>`,
+    resumen:()=>{const P=patSeries(),pat=P[P.length-1].total,ps=pagosSemana(),hid=o.ocultar&&!UI.reveal,v=n=>hid?'$ •••••':fmt(n);
+      return`<div class="sec-h"><h2>Resumen</h2><span class="small muted">hoy</span></div><div class="card resumen">
+      <button class="rs-row" data-go="cuentas"><span class="rs-l">Dinero en cuentas<small>${S.cuentas.length} cuenta${S.cuentas.length===1?'':'s'}</small></span><b class="num ${d.total<0?'neg':''}">${v(d.total)}</b></button>
+      <button class="rs-row" data-go="patrimonio"><span class="rs-l">Patrimonio<small>cuentas + bienes + deudas</small></span><b class="num ${pat<0?'neg':''}">${v(pat)}</b></button>
+      <button class="rs-row" data-go="${ps.items.length&&ps.items.every(x=>x.go==='fijos')?'fijos':'deudas'}"><span class="rs-l">Pagos próximos 7 días<small>${ps.items.length?ps.items.length+' pago'+(ps.items.length===1?'':'s')+' · '+esc(ps.items.slice(0,2).map(x=>x.n).join(', '))+(ps.items.length>2?'…':''):'Nada por pagar esta semana'}</small></span><b class="num ${ps.total?'neg':''}">${ps.total?(hid?'$ •••••':'−'+fmt(ps.total)):fmt(0)}</b></button></div>`},
     atajos:()=>atajosVisibles().lista.length?atajosStrip():'',
     cuentas:()=>`<div class="sec-h"><h2>Mis cuentas</h2><button class="link" data-go="cuentas">Gestionar</button></div>
   <div class="cards-x">${S.cuentas.map(c=>`<button class="acct" style="--acc:${c.color}" data-act="acctMovs" data-c="${esc(c.nombre)}"><span class="acct-name">${esc(c.nombre)}</span><span class="acct-bal">${o.ocultar&&!UI.reveal?'$ •••••':fmt(d.saldo[c.nombre]||0)}</span>${d.apart[c.nombre]&&!(o.ocultar&&!UI.reveal)?`<span class="acct-sub"><span>Disponible ${fmtC((d.saldo[c.nombre]||0)-d.apart[c.nombre])}</span><span>En metas ${fmtC(d.apart[c.nombre])}</span></span>`:''}</button>`).join('')}<button class="acct add" data-act="newCuenta">+ Cuenta</button></div>`,
@@ -2215,9 +2233,9 @@ V.seguridad={html(){const p=pinGet();
 mount(){const r=$('#pin-relock');if(r)r.onchange=()=>{const p=pinGet();p.relock=r.checked;pinSet(p)}}};
 
 /* ============ pantalla principal configurable ============ */
-const HOME_KEYS=['alerts','fijos','hero','atajos','cuentas','metas','lujo','ppto','compras','deudas','ult'];
-const HOME_COL={alerts:'right',fijos:'right',hero:'left',atajos:'left',cuentas:'left',lujo:'left',ppto:'right',deudas:'right',ult:'left',metas:'left',compras:'right'};
-const HOME_LBL={hello:['Saludo','Hola, tu nombre y la fecha'],alerts:['Pagos por atender','Deudas que vencen en 7 días'],fijos:['Pagos fijos por confirmar','Arriendo, servicios, etc.'],hero:['Tarjeta de saldo total','Tu saldo y lo que entró y salió'],atajos:['Registro rápido','Tus atajos de un toque'],cuentas:['Mis cuentas','Saldo de cada cuenta'],lujo:['Lujo vs. necesidad','Barra del mes'],ppto:['Presupuesto','Las 3 categorías más cerca del límite'],deudas:['Deudas y préstamos','Lo que debes y te deben'],metas:['Metas de ahorro','Progreso de tus metas'],compras:['Lista de compras','Anota rápido lo que hace falta'],ult:['Últimos movimientos','Lo más reciente que registraste']};
+const HOME_KEYS=['alerts','fijos','hero','resumen','atajos','cuentas','metas','lujo','ppto','compras','deudas','ult'];
+const HOME_COL={alerts:'right',fijos:'right',hero:'left',resumen:'left',atajos:'left',cuentas:'left',lujo:'left',ppto:'right',deudas:'right',ult:'left',metas:'left',compras:'right'};
+const HOME_LBL={hello:['Saludo','Hola, tu nombre y la fecha'],alerts:['Pagos por atender','Deudas que vencen en 7 días'],fijos:['Pagos fijos por confirmar','Arriendo, servicios, etc.'],hero:['Tarjeta de saldo total','Tu saldo y lo que entró y salió'],resumen:['Resumen: dinero, patrimonio y pagos','Cuentas, patrimonio neto y pagos de la semana'],atajos:['Registro rápido','Tus atajos de un toque'],cuentas:['Mis cuentas','Saldo de cada cuenta'],lujo:['Lujo vs. necesidad','Barra del mes'],ppto:['Presupuesto','Las 3 categorías más cerca del límite'],deudas:['Deudas y préstamos','Lo que debes y te deben'],metas:['Metas de ahorro','Progreso de tus metas'],compras:['Lista de compras','Anota rápido lo que hace falta'],ult:['Últimos movimientos','Lo más reciente que registraste']};
 function homeCfg(){
   const pf=S.perfil;let h=pf.home;
   if(!h||!Array.isArray(h.order))h=pf.home={order:[...HOME_KEYS],on:{},opt:{}};
@@ -2239,7 +2257,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.11';
+const APP_VERSION='2.12';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2298,6 +2316,7 @@ function swipeHint(){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.12',f:'2026-12-16',items:['Nuevo en la Cartera: <b>Resumen</b> con tres cifras de un vistazo: dinero en cuentas, patrimonio neto y lo que tienes que pagar en los próximos 7 días (deudas y pagos fijos). Cada línea te lleva a su pantalla. Respeta «ocultar saldo» y lo puedes quitar o mover en Más › Personalizar.']},
   {v:'2.11',f:'2026-12-08',items:['Nuevo: <b>deudas en cuotas</b>. Al crear una deuda elige «En cuotas»: número de cuotas (o sin fin), valor, frecuencia (mensual, quincenal o semanal) y el día de pago, por ejemplo el 16.','La lista muestra «Cuota 3 de 6» con su progreso y el botón «Pagar cuota». Al pagar, la próxima fecha se programa sola y los avisos la usan. Al pagar la última, la deuda se cierra.','Las deudas que ya tenías no cambian: siguen con abonos libres.']},
   {v:'2.9',f:'2026-11-10',items:['Nuevo: <b>notificaciones</b>. En Más › Notificaciones activa el interruptor y la app te avisa de los pagos que vencen en los próximos 7 días, los que ya se pasaron y los pagos fijos por confirmar.','Los avisos llegan con la app abierta o en segundo plano. En Chrome (Android y computador) con la app instalada también pueden llegar con la app cerrada.']},
   {v:'2.8',f:'2026-11-07',items:['Acceso directo en Android: mantén pulsado el ícono de la app y toca <b>Dictar movimiento</b> para abrir el dictado directo.']},
