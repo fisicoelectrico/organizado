@@ -1900,8 +1900,9 @@ function cuentaForm(i){
     <label class="field"><span>Nombre</span><input class="inp" id="k-n" value="${esc(c?c.nombre:'')}" placeholder="Ej. Bancolombia, Nequi, Efectivo"></label>
     ${c?'':'<label class="field"><span>Saldo actual</span><input class="inp" id="k-s" inputmode="numeric" placeholder="0"></label>'}
     <div class="field"><span>Color</span><div class="chips">${ACCT_COLORS.map(x=>`<button class="chip" data-col="${x}" aria-pressed="${x===color}" aria-label="Color ${x}" style="width:38px;height:38px;padding:0;background:${x};border:3px solid ${x===color?'var(--ink)':'transparent'}"></button>`).join('')}</div></div>
-    <p class="err" id="k-err"></p><button class="btn block" id="k-ok">Guardar</button>${c?'<button class="btn block ghost" id="k-cq">Cuadrar con el saldo real</button>':''}</div>`,()=>{
+    <p class="err" id="k-err"></p><button class="btn block" id="k-ok">Guardar</button>${c?'<button class="btn block ghost" id="k-cq">Cuadrar con el saldo real</button><button class="btn block danger ghost" id="k-del">Eliminar cuenta</button>':''}</div>`,()=>{
     const kq=$('#k-cq');if(kq)kq.onclick=()=>cuadrarForm(i);
+    const kd=$('#k-del');if(kd)kd.onclick=()=>cuentaDel(i);
     $$('[data-col]').forEach(el=>el.onclick=()=>{color=el.dataset.col;const n=$('#k-n').value,s=$('#k-s')?$('#k-s').value:'';draw();$('#k-n').value=n;if($('#k-s'))$('#k-s').value=s});
     const s=$('#k-s');if(s)s.oninput=()=>s.value=fmtTyping(s.value);
     $('#k-ok').onclick=()=>{const n=$('#k-n').value.trim();if(!n){$('#k-err').textContent='Escribe un nombre.';return}
@@ -1910,6 +1911,20 @@ function cuentaForm(i){
       else{S.cuentas.push({nombre:n,color});const v=s?parseAmt(s.value):0;if(v)S.movs.push({id:nextId(),f:today(),m:v,c:n,cat:ensureCat('Balance','sistema'),con:'Saldo inicial',r:null})}
       save();closeSheet();render()};
   })};draw();
+}
+function cuentaDel(i){
+  const c=S.cuentas[i];if(!c)return;
+  if(S.cuentas.length<2){openSheet(`<h3>No se puede eliminar</h3><p style="margin:0 0 16px">Esta es tu única cuenta. Crea otra antes de eliminarla.</p><button class="btn block ghost" data-act="closeSheet">Entendido</button>`);return}
+  const nm=S.movs.filter(x=>x.c===c.nombre).length;
+  confirmSheet('Eliminar cuenta',`Se elimina <b>${esc(c.nombre)}</b>${nm?` junto con sus <b>${nm}</b> movimiento${nm===1?'':'s'} (los saldos y reportes cambian)`:''}. Los aportes a metas desde esta cuenta, y los atajos que la usan, también se quitan; los pagos fijos pasan a otra cuenta.`,'Eliminar cuenta',()=>{
+    const snap=JSON.stringify({cuentas:S.cuentas,movs:S.movs,metas:S.metas,atajos:S.atajos,fijos:S.fijos}),fc=UI.fc;
+    S.cuentas.splice(i,1);S.movs=S.movs.filter(x=>x.c!==c.nombre);
+    S.metas.forEach(mt=>{if(mt.aportes)mt.aportes=mt.aportes.filter(a=>a.c!==c.nombre)});
+    S.atajos=S.atajos.filter(a=>a.c!==c.nombre);
+    S.fijos.forEach(f=>{if(f.c===c.nombre)f.c=S.cuentas[0].nombre});
+    if(UI.fc===c.nombre)UI.fc='';
+    save();render();
+    toast('Cuenta eliminada',()=>{Object.assign(S,JSON.parse(snap));UI.fc=fc;save();render()})},true);
 }
 function catForm(name){
   const c=name?catOf(name):null;let tipo=c?c.tipo:'gasto',real=c?c.realidad:null;
@@ -2239,7 +2254,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.11';
+const APP_VERSION='2.13';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2298,6 +2313,7 @@ function swipeHint(){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.13',f:'2026-12-28',items:['Nuevo: <b>eliminar cuentas</b>. Abre una cuenta en Más › Cuentas y toca «Eliminar cuenta». Te mostramos cuántos movimientos se borrarán y puedes deshacerlo al instante.']},
   {v:'2.11',f:'2026-12-08',items:['Nuevo: <b>deudas en cuotas</b>. Al crear una deuda elige «En cuotas»: número de cuotas (o sin fin), valor, frecuencia (mensual, quincenal o semanal) y el día de pago, por ejemplo el 16.','La lista muestra «Cuota 3 de 6» con su progreso y el botón «Pagar cuota». Al pagar, la próxima fecha se programa sola y los avisos la usan. Al pagar la última, la deuda se cierra.','Las deudas que ya tenías no cambian: siguen con abonos libres.']},
   {v:'2.9',f:'2026-11-10',items:['Nuevo: <b>notificaciones</b>. En Más › Notificaciones activa el interruptor y la app te avisa de los pagos que vencen en los próximos 7 días, los que ya se pasaron y los pagos fijos por confirmar.','Los avisos llegan con la app abierta o en segundo plano. En Chrome (Android y computador) con la app instalada también pueden llegar con la app cerrada.']},
   {v:'2.8',f:'2026-11-07',items:['Acceso directo en Android: mantén pulsado el ícono de la app y toca <b>Dictar movimiento</b> para abrir el dictado directo.']},
