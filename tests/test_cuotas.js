@@ -65,4 +65,9 @@ let fallas=0;const ok=(c,m)=>{console.log((c?'  ok  ':' FALLA ')+m);if(!c)fallas
   await p.evaluate(()=>{S.deudas.push({id:7,persona:'Nevera',tipo:'debo',monto:2400000,f:today(),prox:null,nota:'Electrodomésticos',abonos:[{id:'a1',f:today(),m:400000},{id:'a2',f:today(),m:400000}],plan:{n:6,cuota:400000,freq:'mensual',dia:16,primera:'2026-12-16'}});planSync(S.deudas[S.deudas.length-1]);save();go('deudas');render()});await p.screenshot({path:'/tmp/c0.png'});await p.evaluate(()=>verDeuda(7));await p.waitForTimeout(300);await p.screenshot({path:'/tmp/c2.png'});
   ok(p.errs.length===0,'sin errores de JS '+p.errs.join('|'));
   await p.screenshot({path:'/tmp/c1.png'});
+  // v2.14: la primera cuota se cuenta desde la fecha del préstamo
+  await p.evaluate(()=>{deudaForm()});await p.waitForTimeout(300);
+  await p.evaluate(()=>{$('#d-p').value='Lavadora';$('#d-m').value='1.200.000';$('#d-f').value='2026-11-30';$('#d-m2').click();$('#d-dia').value='10';$('#d-dia').dispatchEvent(new Event('input'));$('#d-f').dispatchEvent(new Event('input'));$('#d-ok').click()});await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>{const d=S.deudas.find(y=>y.persona==='Lavadora');return d&&d.plan.primera==='2026-12-10'&&d.prox==='2026-12-10'}),'préstamo 30 nov, día 10 → primera cuota 10 dic');
+  ok(await p.evaluate(()=>{const d=S.deudas.find(y=>y.persona==='Lavadora');d.abonos.push({id:'z',f:'2026-11-30',m:1});planSync(d);return d.prox==='2027-01-10'}),'con la cuota 1 pagada, la siguiente es 10 ene');
   await b.close();srv.close();console.log(fallas?fallas+' fallas':'todo bien');process.exit(fallas?1:0)})();
