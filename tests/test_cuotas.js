@@ -70,4 +70,17 @@ let fallas=0;const ok=(c,m)=>{console.log((c?'  ok  ':' FALLA ')+m);if(!c)fallas
   await p.evaluate(()=>{$('#d-p').value='Lavadora';$('#d-m').value='1.200.000';$('#d-f').value='2026-11-30';$('#d-m2').click();$('#d-dia').value='10';$('#d-dia').dispatchEvent(new Event('input'));$('#d-f').dispatchEvent(new Event('input'));$('#d-ok').click()});await p.waitForTimeout(300);
   ok(await p.evaluate(()=>{const d=S.deudas.find(y=>y.persona==='Lavadora');return d&&d.plan.primera==='2026-12-10'&&d.prox==='2026-12-10'}),'préstamo 30 nov, día 10 → primera cuota 10 dic');
   ok(await p.evaluate(()=>{const d=S.deudas.find(y=>y.persona==='Lavadora');d.abonos.push({id:'z',f:'2026-11-30',m:1});planSync(d);return d.prox==='2027-01-10'}),'con la cuota 1 pagada, la siguiente es 10 ene');
+  // v2.15: cuotas de valor distinto
+  await p.evaluate(()=>{deudaForm()});await p.waitForTimeout(300);
+  await p.evaluate(()=>{$('#d-p').value='Consola';$('#d-m').value='5.200.000';$('#d-f').value='2026-12-31';$('#d-m2').click();$('#d-n').value='10';$('#d-n').dispatchEvent(new Event('input'));$('#d-cv').value='400.000';$('#d-cv').dispatchEvent(new Event('input'));$('#d-dia').value='15';$('#d-dia').dispatchEvent(new Event('input'))});
+  const filas=await p.$$('[data-ex]');ok(filas.length===10,'10 filas de cuotas editables');
+  await p.evaluate(()=>{$('#d-exw').open=true});await p.fill('[data-ex="5"]','1000000');await p.fill('[data-ex="9"]','1000000');
+  ok((await p.textContent('#d-exsum')).includes('cuadra'),'suma cuadra: '+(await p.textContent('#d-exsum')));
+  await p.click('#d-ok');await p.waitForTimeout(200);
+  const cn=await p.evaluate(()=>{const d=S.deudas.find(y=>y.persona==='Consola');return d&&{e:d.plan.excep,v:[0,5,9].map(i=>planValor(d.plan,i)),id:d.id}});
+  ok(cn&&cn.e&&cn.e[5]===1000000&&cn.e[9]===1000000&&Object.keys(cn.e).length===2&&cn.v.join()==='400000,1000000,1000000','excepciones guardadas '+JSON.stringify(cn&&cn.e));
+  await p.evaluate(id=>{const d=S.deudas.find(y=>y.id===id);for(let i=0;i<5;i++)d.abonos.push({id:'q'+i,f:today(),m:400000});planSync(d);abonoForm(id,null)},cn.id);
+  ok(await p.inputValue('#a-m')==='1.000.000','la cuota 6 sugiere 1.000.000');
+  ok(p.errs.length===0,'sin errores de JS (v2.15) '+p.errs.join('|'));
+  await p.evaluate(id=>{closeSheet();verDeuda(id)},cn.id);await p.screenshot({path:'/tmp/c2.png'});
   await b.close();srv.close();console.log(fallas?fallas+' fallas':'todo bien');process.exit(fallas?1:0)})();
