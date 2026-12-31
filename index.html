@@ -1809,8 +1809,9 @@ function deudaForm(editId){
     const i=$('#d-m');i.oninput=()=>i.value=fmtTyping(i.value);
     let modo=pl?'cuotas':'unico',fq=pl?pl.freq:'mensual',cvTocado=!!pl;
     const cv=$('#d-cv');cv.oninput=()=>{cvTocado=!!cv.value.trim();cv.value=fmtTyping(cv.value);planRes()};
-    const primeraAuto=()=>{if(fq==='mensual'){const dia=Math.min(31,Math.max(1,+$('#d-dia').value||1)),h=new Date(),t=new Date(h.getFullYear(),h.getMonth(),1),u=k=>new Date(t.getFullYear(),t.getMonth()+k+1,0).getDate();let c=new Date(t.getFullYear(),t.getMonth(),Math.min(dia,u(0)));if(iso(c)<today())c=new Date(t.getFullYear(),t.getMonth()+1,Math.min(dia,u(1)));return iso(c)}
-      const h=new Date();return iso(new Date(h.getFullYear(),h.getMonth(),h.getDate()+(fq==='quincenal'?15:7)))};
+    const primeraAuto=()=>{const[by,bm,bd]=($('#d-f').value||today()).split('-').map(Number);/* la 1.ª cuota se cuenta desde la fecha del préstamo, no desde hoy */
+      if(fq==='mensual'){const dia=Math.min(31,Math.max(1,+$('#d-dia').value||1)),u=k=>new Date(by,bm-1+k+1,0).getDate();let c=new Date(by,bm-1,Math.min(dia,u(0)));if(iso(c)<=iso(new Date(by,bm-1,bd)))c=new Date(by,bm,Math.min(dia,u(1)));return iso(c)}
+      return iso(new Date(by,bm-1,bd+(fq==='quincenal'?15:7)))};
     const planRes=()=>{const inf=$('#d-inf').checked,n=Math.max(2,+$('#d-n').value||2),m=parseAmt(i.value);
       $('#d-n').disabled=inf;$('#d-diaw').hidden=fq!=='mensual';$('#d-1w').hidden=fq==='mensual';
       if(!cvTocado||!cv.value.trim())cv.placeholder=!inf&&m?fmt(Math.round(m/n)):'valor';
@@ -1821,7 +1822,7 @@ function deudaForm(editId){
     const setModo=m=>{modo=m;$('#d-m1').setAttribute('aria-pressed',m==='unico');$('#d-m2').setAttribute('aria-pressed',m==='cuotas');$('#d-plan').hidden=m!=='cuotas';$('#d-proxw').hidden=m==='cuotas';planRes()};
     $('#d-m1').onclick=()=>setModo('unico');$('#d-m2').onclick=()=>setModo('cuotas');
     $$('[data-fq]').forEach(b=>b.onclick=()=>{fq=b.dataset.fq;$$('[data-fq]').forEach(o=>o.setAttribute('aria-pressed',o===b));if(fq!=='mensual'&&!$('#d-1').value)$('#d-1').value=primeraAuto();planRes()});
-    ['#d-n','#d-dia','#d-1'].forEach(k=>$(k).oninput=planRes);$('#d-inf').onchange=planRes;i.addEventListener('input',planRes);
+    ['#d-n','#d-dia','#d-1','#d-f'].forEach(k=>$(k).oninput=planRes);$('#d-inf').onchange=planRes;i.addEventListener('input',planRes);
     setModo(modo);
     const back=$('#d-back');if(back)back.onclick=()=>verDeuda(x.id);
     $('#d-ok').onclick=()=>{const p=$('#d-p').value.trim(),m=parseAmt(i.value),f=$('#d-f').value||today(),prox=$('#d-prox').value||null,nota=$('#d-n').value.trim();
@@ -1833,7 +1834,7 @@ function deudaForm(editId){
         const pr=fq==='mensual'?primeraAuto():$('#d-1').value;if(!pr){$('#d-err').textContent='Elige la fecha de la primera cuota.';return}
         const dia=fq==='mensual'?Math.min(31,Math.max(1,+$('#d-dia').value||1)):null;
         plan={n,cuota:q,freq:fq,dia,primera:pr};
-        if(x&&x.plan&&x.plan.freq===fq&&x.plan.primera&&fq==='mensual'&&x.plan.dia===dia)plan.primera=x.plan.primera}
+        }
       if(x){Object.assign(x,{persona:p,monto:m,f,prox:plan?null:prox,nota});if(plan)x.plan=plan;else delete x.plan;planSync(x);save();render();toast('Cambios guardados');verDeuda(x.id);return}
       const c=$('#d-c').value;
       const nd={id:Date.now(),persona:p,tipo,monto:m,f,prox:plan?null:prox,nota,abonos:[]};if(plan){nd.plan=plan;planSync(nd)}S.deudas.push(nd);
@@ -2254,7 +2255,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.13';
+const APP_VERSION='2.14';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2313,6 +2314,7 @@ function swipeHint(){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.14',f:'2026-12-31',items:['Arreglo: en deudas en cuotas, la <b>primera cuota</b> ahora se calcula desde la <b>fecha del préstamo</b> y no desde hoy. Ej.: préstamo el 30 nov con pago el día 10 → primera cuota 10 dic; si ya pagaste esa, la siguiente es el 10 ene.','Al editar una deuda en cuotas, la fecha de la primera cuota se recalcula con esta regla.']},
   {v:'2.13',f:'2026-12-28',items:['Nuevo: <b>eliminar cuentas</b>. Abre una cuenta en Más › Cuentas y toca «Eliminar cuenta». Te mostramos cuántos movimientos se borrarán y puedes deshacerlo al instante.']},
   {v:'2.11',f:'2026-12-08',items:['Nuevo: <b>deudas en cuotas</b>. Al crear una deuda elige «En cuotas»: número de cuotas (o sin fin), valor, frecuencia (mensual, quincenal o semanal) y el día de pago, por ejemplo el 16.','La lista muestra «Cuota 3 de 6» con su progreso y el botón «Pagar cuota». Al pagar, la próxima fecha se programa sola y los avisos la usan. Al pagar la última, la deuda se cierra.','Las deudas que ya tenías no cambian: siguen con abonos libres.']},
   {v:'2.9',f:'2026-11-10',items:['Nuevo: <b>notificaciones</b>. En Más › Notificaciones activa el interruptor y la app te avisa de los pagos que vencen en los próximos 7 días, los que ya se pasaron y los pagos fijos por confirmar.','Los avisos llegan con la app abierta o en segundo plano. En Chrome (Android y computador) con la app instalada también pueden llegar con la app cerrada.']},
