@@ -165,6 +165,18 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .iconbtn svg{width:20px;height:20px}
 .iconbtn:disabled{opacity:.3}
 .seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+.pm-item{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.pm-chk{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--line);flex:none;display:grid;place-items:center;color:transparent;font-weight:900;font-size:16px;transition:.2s}
+.pm-item.paid .pm-chk{background:var(--pos);border-color:var(--pos);color:#fff}
+.pm-item.paid .pm-t{text-decoration:line-through;color:var(--muted)}
+.pm-main{flex:1;min-width:0;text-align:left}.pm-t{font-weight:700;font-size:14.5px}.pm-s{font-size:12px;color:var(--muted);margin-top:2px}
+.pm-a{font-weight:800;font-variant-numeric:tabular-nums;font-size:14.5px;white-space:nowrap}.pm-item.paid .pm-a{color:var(--muted)}
+.pm-b{display:inline-flex;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:1px}
+.pm-over{background:var(--neg-soft);color:var(--neg)}.pm-soon{background:var(--warn-soft);color:var(--warn)}.pm-deb{background:var(--surface-2);color:var(--muted)}
+.pm-bar{height:10px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:12px 0 8px}.pm-bar i{display:block;height:100%;background:var(--pos);border-radius:99px;transition:width .4s}
+.pm-sort{display:flex;gap:8px;margin:10px 0 2px}.pm-sort button{flex:1;padding:9px 10px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);font-weight:700;font-size:13.5px;color:var(--muted)}
+.pm-sort button[aria-pressed="true"]{border-color:var(--brand);color:var(--brand);background:var(--brand-soft,var(--surface))}
+.pm-ok{text-align:center;padding:18px;border-radius:14px;background:var(--pos-soft);color:var(--pos);font-weight:800}
 .seg button{flex:1;padding:8px 6px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}.vh h3{margin:0}
@@ -786,7 +798,7 @@ function alertaTxt(a){return a.x.tipo==='debo'?`Pagar a ${a.x.persona}`:`${a.x.p
 let UI={view:'inicio',month:curMonth(),per:'mes',anMonth:curMonth(),ft:'todos',fc:'',fcat:'',q:'',dTab:'me_deben',pMonth:curMonth(),patPer:'90',patN:30,priv:false};
 try{UI.priv=localStorage.getItem('organizado.priv')==='1'}catch(e){}
 try{const u=JSON.parse(localStorage.getItem(UIKEY)||'null');if(u&&u.view)UI.view=u.view}catch(e){}
-const TITLES={novedades:'Novedades',opinion:'Envíanos tu opinión',atajos:'Atajos',fijos:'Pagos fijos',seguridad:'Seguridad',notificaciones:'Notificaciones',cuenta:'Cuenta y nube',instalar:'Instalar la app',perfil:'Personalizar',patrimonio:'Patrimonio neto',nomina:'Calculadora de nómina',presupuesto:'Presupuesto',deudas:'Deudas y préstamos',cuentas:'Cuentas',categorias:'Categorías',datos:'Importar y respaldos'};
+const TITLES={novedades:'Novedades',opinion:'Envíanos tu opinión',atajos:'Atajos',fijos:'Pagos fijos',pagosmes:'Pagos del mes',seguridad:'Seguridad',notificaciones:'Notificaciones',cuenta:'Cuenta y nube',instalar:'Instalar la app',perfil:'Personalizar',patrimonio:'Patrimonio neto',nomina:'Calculadora de nómina',presupuesto:'Presupuesto',deudas:'Deudas y préstamos',cuentas:'Cuentas',categorias:'Categorías',datos:'Importar y respaldos'};
 function go(v,o){UI.view=v;if(o)Object.assign(UI,o);try{localStorage.setItem(UIKEY,JSON.stringify({view:v}))}catch(e){}render();window.scrollTo(0,0)}
 
 /* ============ charts ============ */
@@ -969,7 +981,7 @@ V.mas={html(){
   <div class="sec-h"><h2>Organiza</h2></div>
   <div class="card" style="padding:4px 0"><div class="menu">
     ${it('fijos','repetir','Pagos fijos','Arriendo, servicios y sueldo cada mes')}
-    ${it('presupuesto','ppto','Presupuesto','Límites por categoría y alertas')}
+    ${it('presupuesto','ppto','Presupuesto',pmMenuTxt())}
     ${it('deudas','deuda','Deudas y préstamos',alertas().length?`<span class="neg" style="font-weight:700">${alertas().length} pago${alertas().length>1?'s':''} por atender</span>`:'Lo que debes y lo que te deben')}
     ${it('cuentas','cuenta','Cuentas','Bancos, billeteras y efectivo')}
     ${it('categorias','cat','Categorías','Nombres y clasificación lujo / necesidad')}
@@ -1974,6 +1986,12 @@ const ACT={
   pMonth:el=>{UI.pMonth=addMonth(UI.pMonth,+el.dataset.d);render()},
   ft:el=>{UI.ft=el.dataset.v;render()},
   per:el=>{UI.per=el.dataset.v;render()},
+  pmChk:el=>{const id=Number(el.dataset.id),paid=el.getAttribute('aria-label')==='Marcar como pendiente';
+    if(el.dataset.tipo==='fijo'){paid?pmDeshacerFijo(id):pmPagarFijo(id)}else{paid?verDeuda(id):abonoForm(id,null)}},
+  pmAbrir:el=>{const id=Number(el.dataset.id);if(el.dataset.tipo==='deuda')verDeuda(id);else{const i=S.fijos.findIndex(z=>z.id===id);if(i>=0)fijoForm(i)}},
+  pTab:el=>{UI.pTab=el.dataset.v;render()},
+  pmTipo:el=>{UI.pmT=el.dataset.v;render()},
+  pmSort:el=>{const v=el.dataset.v;if((UI.pmS||'fecha')===v)UI.pmD=(UI.pmD||'asc')==='asc'?'desc':'asc';else{UI.pmS=v;UI.pmD=v==='monto'?'desc':'asc'}render()},
   dTab:el=>{UI.dTab=el.dataset.v;render()},
   editPpto:el=>pptoForm(el.dataset.cat||null),
   autoPpto,
@@ -2265,7 +2283,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.16';
+const APP_VERSION='2.17';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2322,8 +2340,63 @@ function swipeHint(){
     setTimeout(()=>{row.style.transform='';if(d)d.style.opacity=0;toast('Tip: desliza ← para borrar y → para editar')},700)},500);
 }
 
+/* ============ 3b. pagos del mes: lo pagado y lo pendiente (fijos, facturas y cuotas de deudas) ============ */
+function pagosMes(){
+  const cm=curMonth(),out=[];
+  for(const fj of S.fijos||[]){if(fj.m>=0||fj.pausa)continue;
+    const k=fj.ult?addMonth(fj.ult,1):fj.desde;
+    if(k<=cm)out.push({tipo:'fijo',id:fj.id,t:fj.con,sub:fj.cat,f:fijoFecha(fj,k),m:Math.abs(fj.m),paid:false});
+    else if(fj.ult===cm){const mv=(S.movs||[]).find(x=>x.fijo===fj.id&&x.f.slice(0,7)===cm);
+      out.push({tipo:'fijo',id:fj.id,t:fj.con,sub:fj.cat,f:mv?mv.f:fijoFecha(fj,cm),m:Math.abs(mv?mv.m:fj.m),paid:true})}}
+  for(const d of S.deudas||[]){if(d.tipo!=='debo')continue;
+    const sal=deudaSaldo(d),ab=(d.abonos||[]).filter(a=>a.f.slice(0,7)===cm);
+    if(ab.length)out.push({tipo:'deuda',id:d.id,t:d.persona,sub:ab.length>1?ab.length+' abonos este mes':'Abono registrado',f:ab[ab.length-1].f,m:ab.reduce((a,b)=>a+b.m,0),paid:true});
+    const sinFin=d.plan&&!d.plan.n;
+    if(d.prox&&d.prox.slice(0,7)<=cm&&(sinFin||sal>0)){const pl=d.plan,i=planPagadas(d);
+      const m=pl?((pl.n&&i+1>=pl.n&&!(pl.excep&&pl.excep[i]))?Math.max(0,Math.round(sal)):planValor(pl,i)):Math.max(0,Math.round(sal));
+      out.push({tipo:'deuda',id:d.id,t:d.persona,sub:pl?'Cuota '+(i+1)+(pl.n?' de '+pl.n:''):'Deuda · saldo '+fmtC(sal),f:d.prox,m,paid:false})}}
+  return out;
+}
+function pmMenuTxt(){const l=pagosMes(),p=l.filter(x=>!x.paid);return 'Límites por categoría y pagos del mes'+(l.length?(p.length?` · ${p.length} por pagar`:' · todo al día'):'')}
+function pmOrden(l){const s=UI.pmS||'fecha',dir=UI.pmD||'asc';
+  return l.slice().sort((a,b)=>{const r=s==='monto'?a.m-b.m||a.f.localeCompare(b.f):a.f.localeCompare(b.f)||a.m-b.m;return dir==='desc'?-r:r})}
+V.pagosmes={html(){
+  const all=pagosMes(),T=UI.pmT||'todo',s=UI.pmS||'fecha',dir=UI.pmD||'asc';
+  const tot=all.reduce((a,x)=>a+x.m,0),pag=all.filter(x=>x.paid).reduce((a,x)=>a+x.m,0),nh=all.filter(x=>x.paid).length,nv=all.filter(x=>!x.paid&&daysTo(x.f)<0).length;
+  const vis=all.filter(x=>T==='todo'||x.tipo===T),pend=pmOrden(vis.filter(x=>!x.paid)),hec=pmOrden(vis.filter(x=>x.paid));
+  const mesTxt=new Date(curMonth()+'-01T12:00').toLocaleDateString('es-CO',{month:'long',year:'numeric'});
+  const row=x=>{const n=daysTo(x.f),bd=x.paid?'':n<0?'<span class="pm-b pm-over">Vencido</span>':n<=7?'<span class="pm-b pm-soon">Pronto</span>':'';
+    const a=`data-tipo="${x.tipo}" data-id="${x.id}"`;
+    return`<div class="pm-item ${x.paid?'paid':''}"><button class="pm-chk" data-act="pmChk" ${a} aria-label="${x.paid?'Marcar como pendiente':'Marcar como pagado'}">✓</button><button class="pm-main" data-act="pmAbrir" ${a}><div class="pm-t">${esc(x.t)}${x.tipo==='deuda'?'<span class="pm-b pm-deb">Deuda</span>':''}${bd}</div><div class="pm-s">${dayLabel(x.f)} · ${esc(x.sub)}</div></button><div class="pm-a num">${fmt(x.m)}</div></div>`};
+  const sortBtn=(k,txt)=>`<button data-act="pmSort" data-v="${k}" aria-pressed="${s===k}">${txt}${s===k?(dir==='asc'?' ↑':' ↓'):''}</button>`;
+  return`<div class="stack"><div class="card">
+  <div class="prow-top"><div><span class="small muted">Te falta pagar · ${esc(mesTxt)}</span><br><b class="num" style="font-size:24px">${fmt(tot-pag)}</b></div><div style="text-align:right"><span class="small muted">Ya pagaste</span><br><b class="num pos" style="font-size:18px">${fmt(pag)}</b></div></div>
+  <div class="pm-bar"><i style="width:${tot?Math.round(pag/tot*100):0}%"></i></div>
+  <div class="small muted">${all.length?(nh===all.length?'¡Todo el mes al día!':`Llevas el ${tot?Math.round(pag/tot*100):0}% de los pagos de este mes.`):'Aún no tienes pagos este mes. Agrégalos en Pagos fijos o en Deudas.'}</div>
+  <div class="kpis" style="margin-top:12px"><div class="kpi"><span>Total del mes</span><b>${fmtC(tot)}</b></div><div class="kpi"><span>Pagos hechos</span><b>${nh} de ${all.length}</b></div><div class="kpi"><span>Vencidos</span><b class="${nv?'neg':''}">${nv}</b></div></div></div>
+  <div class="seg"><button data-act="pmTipo" data-v="todo" aria-pressed="${T==='todo'}">Todos</button><button data-act="pmTipo" data-v="fijo" aria-pressed="${T==='fijo'}">Fijos y facturas</button><button data-act="pmTipo" data-v="deuda" aria-pressed="${T==='deuda'}">Deudas</button></div>
+  <div class="pm-sort">${sortBtn('fecha','Vence pronto')}${sortBtn('monto','Más costoso')}</div>
+  <div class="sec-h"><h2>Por pagar (${pend.length})</h2><span class="small muted">${fmt(pend.reduce((a,x)=>a+x.m,0))}</span></div>
+  ${pend.length?pend.map(row).join(''):'<div class="pm-ok">🎉 No te queda nada pendiente</div>'}
+  ${hec.length?`<div class="sec-h"><h2>Ya pagados (${hec.length})</h2><span class="small muted">${fmt(hec.reduce((a,x)=>a+x.m,0))}</span></div>${hec.map(row).join('')}`:''}
+  <p class="small muted" style="margin:4px 2px">Marcar un pago fijo como pagado registra el gasto en su cuenta. En una deuda se abre el abono para que confirmes monto y cuenta.</p></div>`}};
+
+/* Presupuesto = límites por categoría + pagos del mes (pestañas) */
+{const limites=V.presupuesto.html;V.presupuesto.html=function(){const t=UI.pTab==='pagos'?'pagos':'limites',pend=pagosMes().filter(x=>!x.paid).length;
+  return`<div class="seg" style="margin-bottom:12px"><button data-act="pTab" data-v="limites" aria-pressed="${t==='limites'}">Límites</button><button data-act="pTab" data-v="pagos" aria-pressed="${t==='pagos'}">Pagos del mes${pend?' ('+pend+')':''}</button></div>`+(t==='pagos'?V.pagosmes.html():limites())}}
+function pmPagarFijo(id){
+  const fj=S.fijos.find(z=>z.id===id);if(!fj)return;const k=fj.ult?addMonth(fj.ult,1):fj.desde;if(k>curMonth())return;
+  const f0=fijoFecha(fj,k),f=f0>today()?today():f0,mv=fijoMov(fj,f),ult0=fj.ult;S.movs.push(mv);fj.ult=k;save();render();
+  toast(`${fj.con} pagado`,()=>{S.movs=S.movs.filter(y=>y.id!==mv.id);fj.ult=ult0;save();render()})}
+function pmDeshacerFijo(id){
+  const fj=S.fijos.find(z=>z.id===id),cm=curMonth();if(!fj||fj.ult!==cm)return;
+  const quitar=S.movs.filter(x=>x.fijo===id&&x.f.slice(0,7)===cm),ult0=fj.ult;
+  S.movs=S.movs.filter(x=>!quitar.includes(x));fj.ult=cm===fj.desde?null:addMonth(cm,-1);save();render();
+  toast(`${fj.con} vuelve a pendiente`,()=>{S.movs.push(...quitar);fj.ult=ult0;save();render()})}
+
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.17',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> dentro de Más › Presupuesto, en la pestaña «Pagos del mes» junto a los límites. Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
   {v:'2.16',f:'2027-01-01',items:['Arreglo: en deudas en cuotas mensuales ahora puedes <b>elegir la fecha de la primera cuota</b> (antes era automática y podía saltar un mes entero). Si ya pagaste antes de la fecha sugerida, ponla a mano y la próxima cuota se calcula bien, ej. día 4 → «4 ene» y no «4 feb».','El día de pago mensual sigue el día de la fecha que elijas.']},
   {v:'2.15',f:'2026-12-31',items:['Nuevo: <b>cuotas de valor distinto</b>. Al crear o editar una deuda en cuotas, abre «¿Alguna cuota es de otro valor?» y escribe el monto solo en las cuotas que cambian (ej. 400.000 normal y 1.000.000 en junio y diciembre). La app te muestra si la suma cuadra con el monto total.','El calendario, la lista de deudas y el botón «Pagar cuota» usan el valor propio de cada cuota.']},
   {v:'2.14',f:'2026-12-31',items:['Arreglo: en deudas en cuotas, la <b>primera cuota</b> ahora se calcula desde la <b>fecha del préstamo</b> y no desde hoy. Ej.: préstamo el 30 nov con pago el día 10 → primera cuota 10 dic; si ya pagaste esa, la siguiente es el 10 ene.','Al editar una deuda en cuotas, la fecha de la primera cuota se recalcula con esta regla.']},
