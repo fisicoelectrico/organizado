@@ -1815,7 +1815,7 @@ function deudaForm(editId){
       <div class="row2"><label class="field"><span>Número de cuotas</span><input class="inp" type="number" min="2" max="360" id="d-n" value="${pl&&pl.n?pl.n:6}"></label><label class="field"><span>Valor de cada cuota</span><input class="inp" id="d-cv" inputmode="numeric" placeholder="auto" value="${pl?fmtTyping(String(pl.cuota)):''}"></label></div>
       <label class="plan-chk"><input type="checkbox" id="d-inf" ${pl&&!pl.n?'checked':''}> Sin fin: te recuerda cada vez hasta que tú la cierres</label>
       <div class="field"><span>Frecuencia</span><div class="chips">${['mensual','quincenal','semanal'].map(f=>`<button type="button" class="chip" data-fq="${f}" aria-pressed="${(pl?pl.freq:'mensual')===f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}</div></div>
-      <div class="row2"><label class="field" id="d-diaw"><span>Día de pago del mes</span><input class="inp" type="number" min="1" max="31" id="d-dia" value="${pl&&pl.dia?pl.dia:16}"></label><label class="field" id="d-1w"><span>Primera cuota</span><input class="inp" type="date" id="d-1" value="${pl?pl.primera:''}"></label></div>
+      <div class="row2"><label class="field" id="d-diaw"><span>Día de pago del mes</span><input class="inp" type="number" min="1" max="31" id="d-dia" value="${pl&&pl.dia?pl.dia:16}"></label><label class="field" id="d-1w"><span>Primera cuota (se sugiere sola; cámbiala si ya pagaste)</span><input class="inp" type="date" id="d-1" value="${pl?pl.primera:''}"></label></div>
       <details class="plan-ex" id="d-exw" ${pl&&pl.excep&&Object.keys(pl.excep).length?'open':''}><summary>¿Alguna cuota es de otro valor? (ej. junio y diciembre)</summary><p class="small muted" style="margin:6px 0">Deja vacío lo que vale lo normal. Escribe un valor solo en las cuotas que son distintas.</p><div id="d-ex"></div><div class="small" id="d-exsum" style="margin-top:6px"></div></details>
       <div class="plan-res" id="d-res"></div></div>
     <label class="field"><span>Nota</span><input class="inp" id="d-n" placeholder="Opcional" value="${esc(x?x.nota:'')}"></label>
@@ -1825,13 +1825,14 @@ function deudaForm(editId){
     const i=$('#d-m');i.oninput=()=>i.value=fmtTyping(i.value);
     let modo=pl?'cuotas':'unico',fq=pl?pl.freq:'mensual',cvTocado=!!pl,ex=Object.assign({},pl&&pl.excep||{});
     const cv=$('#d-cv');cv.oninput=()=>{cvTocado=!!cv.value.trim();cv.value=fmtTyping(cv.value);planRes()};
+    let d1Tocado=!!pl;/* la fecha de la 1.ª cuota se sugiere sola, pero se puede cambiar (ej.: ya pagaste antes de la fecha sugerida) */
     const primeraAuto=()=>{const[by,bm,bd]=($('#d-f').value||today()).split('-').map(Number);/* la 1.ª cuota se cuenta desde la fecha del préstamo, no desde hoy */
       if(fq==='mensual'){const dia=Math.min(31,Math.max(1,+$('#d-dia').value||1)),u=k=>new Date(by,bm-1+k+1,0).getDate();let c=new Date(by,bm-1,Math.min(dia,u(0)));if(iso(c)<=iso(new Date(by,bm-1,bd)))c=new Date(by,bm,Math.min(dia,u(1)));return iso(c)}
       return iso(new Date(by,bm-1,bd+(fq==='quincenal'?15:7)))};
     const planRes=()=>{const inf=$('#d-inf').checked,n=Math.max(2,+$('#d-n').value||2),m=parseAmt(i.value);
-      $('#d-n').disabled=inf;$('#d-diaw').hidden=fq!=='mensual';$('#d-1w').hidden=fq==='mensual';
+      $('#d-n').disabled=inf;$('#d-diaw').hidden=fq!=='mensual';
       if(!cvTocado||!cv.value.trim())cv.placeholder=!inf&&m?fmt(Math.round(m/n)):'valor';
-      const q=parseAmt(cv.value)||(!inf&&m?Math.round(m/n):0),pr=fq==='mensual'?primeraAuto():($('#d-1').value||primeraAuto());
+      const q=parseAmt(cv.value)||(!inf&&m?Math.round(m/n):0);if(!d1Tocado)$('#d-1').value=primeraAuto();const pr=$('#d-1').value||primeraAuto();
       $('#d-exw').hidden=inf;if(!q){$('#d-res').innerHTML='Escribe el monto total para calcular las cuotas.';$('#d-ex').innerHTML='';exKey='';return}
       const pp={freq:fq,dia:fq==='mensual'?Math.min(31,Math.max(1,+$('#d-dia').value||1)):null,primera:pr};
       $('#d-res').innerHTML=inf?`Te recordaré <b>${FREQ_TXT[fq]}</b>, empezando el <b>${dayLabel(pr)}</b>, hasta que cierres la deuda.`:`<b>${n} cuotas de ${fmt(q)}</b> ${FREQ_TXT[fq]}.<br>Primeras: ${[0,1,2].filter(k=>k<n).map(k=>dayLabel(planFecha(pp,k))).join(', ')}${n>3?'…':''}<br>Última: <b>${dayLabel(planFecha(pp,n-1))} ${planFecha(pp,n-1).slice(0,4)}</b>. Al pagarla, la deuda se cierra sola.`;
@@ -1843,8 +1844,8 @@ function deudaForm(editId){
       exSum(n,q)};
     const setModo=m=>{modo=m;$('#d-m1').setAttribute('aria-pressed',m==='unico');$('#d-m2').setAttribute('aria-pressed',m==='cuotas');$('#d-plan').hidden=m!=='cuotas';$('#d-proxw').hidden=m==='cuotas';planRes()};
     $('#d-m1').onclick=()=>setModo('unico');$('#d-m2').onclick=()=>setModo('cuotas');
-    $$('[data-fq]').forEach(b=>b.onclick=()=>{fq=b.dataset.fq;$$('[data-fq]').forEach(o=>o.setAttribute('aria-pressed',o===b));if(fq!=='mensual'&&!$('#d-1').value)$('#d-1').value=primeraAuto();planRes()});
-    ['#d-n','#d-dia','#d-1','#d-f'].forEach(k=>$(k).oninput=planRes);$('#d-inf').onchange=planRes;i.addEventListener('input',planRes);
+    $$('[data-fq]').forEach(b=>b.onclick=()=>{fq=b.dataset.fq;$$('[data-fq]').forEach(o=>o.setAttribute('aria-pressed',o===b));planRes()});
+    ['#d-n','#d-dia','#d-f'].forEach(k=>$(k).oninput=planRes);$('#d-1').oninput=()=>{d1Tocado=true;const v=$('#d-1').value;if(fq==='mensual'&&v)$('#d-dia').value=+v.slice(8);planRes()};$('#d-inf').onchange=planRes;i.addEventListener('input',planRes);
     setModo(modo);
     const back=$('#d-back');if(back)back.onclick=()=>verDeuda(x.id);
     $('#d-ok').onclick=()=>{const p=$('#d-p').value.trim(),m=parseAmt(i.value),f=$('#d-f').value||today(),prox=$('#d-prox').value||null,nota=$('#d-n').value.trim();
@@ -1853,7 +1854,7 @@ function deudaForm(editId){
       if(modo==='cuotas'){const inf=$('#d-inf').checked,n=inf?0:Math.round(+$('#d-n').value),q=parseAmt(cv.value)||(n?Math.round(m/n):0);
         if(!inf&&(!n||n<2)){$('#d-err').textContent='Escribe cuántas cuotas son (mínimo 2) o marca «Sin fin».';return}
         if(!q){$('#d-err').textContent='Escribe el valor de cada cuota.';return}
-        const pr=fq==='mensual'?primeraAuto():$('#d-1').value;if(!pr){$('#d-err').textContent='Elige la fecha de la primera cuota.';return}
+        const pr=$('#d-1').value;if(!pr){$('#d-err').textContent='Elige la fecha de la primera cuota.';return}
         const dia=fq==='mensual'?Math.min(31,Math.max(1,+$('#d-dia').value||1)):null;
         plan={n,cuota:q,freq:fq,dia,primera:pr};const exs={};if(n)Object.keys(ex).forEach(k=>{if(+k<n&&ex[k]>0&&ex[k]!==q)exs[k]=ex[k]});if(Object.keys(exs).length)plan.excep=exs;
         }
@@ -2282,7 +2283,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.16';
+const APP_VERSION='2.17';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2391,7 +2392,8 @@ function pmDeshacerFijo(id){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
-  {v:'2.16',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> (Más › Pagos del mes). Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
+  {v:'2.17',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> (Más › Pagos del mes). Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
+  {v:'2.16',f:'2027-01-01',items:['Arreglo: en deudas en cuotas mensuales ahora puedes <b>elegir la fecha de la primera cuota</b> (antes era automática y podía saltar un mes entero). Si ya pagaste antes de la fecha sugerida, ponla a mano y la próxima cuota se calcula bien, ej. día 4 → «4 ene» y no «4 feb».','El día de pago mensual sigue el día de la fecha que elijas.']},
   {v:'2.15',f:'2026-12-31',items:['Nuevo: <b>cuotas de valor distinto</b>. Al crear o editar una deuda en cuotas, abre «¿Alguna cuota es de otro valor?» y escribe el monto solo en las cuotas que cambian (ej. 400.000 normal y 1.000.000 en junio y diciembre). La app te muestra si la suma cuadra con el monto total.','El calendario, la lista de deudas y el botón «Pagar cuota» usan el valor propio de cada cuota.']},
   {v:'2.14',f:'2026-12-31',items:['Arreglo: en deudas en cuotas, la <b>primera cuota</b> ahora se calcula desde la <b>fecha del préstamo</b> y no desde hoy. Ej.: préstamo el 30 nov con pago el día 10 → primera cuota 10 dic; si ya pagaste esa, la siguiente es el 10 ene.','Al editar una deuda en cuotas, la fecha de la primera cuota se recalcula con esta regla.']},
   {v:'2.13',f:'2026-12-28',items:['Nuevo: <b>eliminar cuentas</b>. Abre una cuenta en Más › Cuentas y toca «Eliminar cuenta». Te mostramos cuántos movimientos se borrarán y puedes deshacerlo al instante.']},

@@ -1,4 +1,4 @@
-// Prueba de «Pagos del mes» (v2.16). Uso: node tests/test_pagosmes.js
+// Prueba de «Pagos del mes» (v2.17). Uso: node tests/test_pagosmes.js
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..');
 const types={'.html':'text/html','.js':'application/javascript','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -10,7 +10,7 @@ let fallas=0;const ok=(c,m)=>{console.log((c?'  ok  ':' FALLA ')+m);if(!c)fallas
   await ctx.route('**/*',r=>{const u=r.request().url();if(u.startsWith(URL))return r.continue();
     if(u.includes('supabase.co'))return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{}'});
     return r.fulfill({status:200,contentType:'application/javascript',body:''})});
-  await p.addInitScript(()=>{try{localStorage.setItem('organizado.version','2.16');localStorage.setItem('organizado.tour','1');localStorage.setItem('organizado.askname','1');sessionStorage.setItem('org-splash','1')}catch(e){}});
+  await p.addInitScript(()=>{try{localStorage.setItem('organizado.version','2.17');localStorage.setItem('organizado.tour','1');localStorage.setItem('organizado.askname','1');sessionStorage.setItem('org-splash','1')}catch(e){}});
   await p.goto(URL);await p.waitForTimeout(700);
   const loc=await p.$('#au-local');if(loc){await loc.click();await p.waitForTimeout(400)}
   await p.evaluate(()=>{try{endTour()}catch(e){}try{closeSheet()}catch(e){}});
