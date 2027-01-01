@@ -445,6 +445,7 @@ kbd{font-family:var(--f-body);font-size:11px;font-weight:800;padding:1px 6px;bor
   .top{--w:1180px;margin-inline:-40px;padding-inline:max(40px,calc((100vw - 250px - var(--w)) / 2));padding-block:24px 16px}
   .top.narrow{--w:800px}
   .top .logo{display:none}
+  .top-mas{display:none}
   .top .top-sub{font-family:var(--f-display);font-size:24px;font-weight:800;color:var(--ink)}
   .hello h1{font-size:32px}
   .dash{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -500,7 +501,26 @@ kbd{font-family:var(--f-body);font-size:11px;font-weight:800;padding:1px 6px;bor
 .pill{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted)}
 
 /* Tab bar */
+/* v2.18 · Inicio en mosaico, sin barra inferior en el celular */
+.tabbar{display:none}
+.fab-float{position:fixed;right:max(16px,calc(50% - 224px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;height:56px;padding:0 20px 0 16px;border-radius:99px;background:var(--gold);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 22px rgba(154,107,16,.4)}
+.fab-float svg{width:22px;height:22px}
+@media (min-width:900px){.fab-float{display:none}}
+.mos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mos .tile{background:var(--surface);border-radius:var(--r,18px);padding:14px;box-shadow:var(--shadow,0 1px 2px rgba(20,27,46,.05),0 6px 18px rgba(20,27,46,.06));display:flex;flex-direction:column;gap:6px;min-height:150px;text-align:left;min-width:0;transition:transform .12s}
+.mos .tile:active{transform:scale(.985)}
+.mos .wide{grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;gap:12px}
+.mos .tic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)}
+.mos .tic svg{width:19px;height:19px}
+.mos .tk{font-size:12px;color:var(--muted);font-weight:700}
+.mos .tv{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mos .tile .bar{height:9px}
+.mos .mbars{display:flex;align-items:flex-end;gap:5px;height:52px;margin-top:auto}
+.mos .mbars i{flex:1;background:var(--brand-soft);border-radius:5px 5px 2px 2px;min-height:3px}.mos .mbars i.now{background:var(--brand)}
+.mos .tgo{margin-left:auto;color:var(--muted);font-weight:800}
+.top-mas{font-size:22px;line-height:1}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar{display:none}
 .tabbar-in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;height:64px;padding-inline:6px}
 .tab{display:grid;justify-items:center;gap:2px;padding:8px 0 9px;font-size:11px;font-weight:700;color:var(--faint)}
 .tab svg{width:23px;height:23px}
@@ -611,6 +631,8 @@ if(off){e.remove();return}var t=setTimeout(go,6500);function go(){clearTimeout(t
     <button class="tab" data-go="mas" data-tab="mas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Más</span></button>
   </div>
 </nav>
+
+<button class="fab-float" data-act="newMov" aria-label="Registrar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Agregar</button>
 
 <div class="sheet-wrap" id="sheet" hidden>
   <div class="scrim" data-act="closeSheet"></div>
@@ -798,7 +820,7 @@ function alertaTxt(a){return a.x.tipo==='debo'?`Pagar a ${a.x.persona}`:`${a.x.p
 let UI={view:'inicio',month:curMonth(),per:'mes',anMonth:curMonth(),ft:'todos',fc:'',fcat:'',q:'',dTab:'me_deben',pMonth:curMonth(),patPer:'90',patN:30,priv:false};
 try{UI.priv=localStorage.getItem('organizado.priv')==='1'}catch(e){}
 try{const u=JSON.parse(localStorage.getItem(UIKEY)||'null');if(u&&u.view)UI.view=u.view}catch(e){}
-const TITLES={novedades:'Novedades',opinion:'Envíanos tu opinión',atajos:'Atajos',fijos:'Pagos fijos',pagosmes:'Pagos del mes',seguridad:'Seguridad',notificaciones:'Notificaciones',cuenta:'Cuenta y nube',instalar:'Instalar la app',perfil:'Personalizar',patrimonio:'Patrimonio neto',nomina:'Calculadora de nómina',presupuesto:'Presupuesto',deudas:'Deudas y préstamos',cuentas:'Cuentas',categorias:'Categorías',datos:'Importar y respaldos'};
+const TITLES={movs:'Movimientos',analisis:'Análisis',mas:'Más',novedades:'Novedades',opinion:'Envíanos tu opinión',atajos:'Atajos',fijos:'Pagos fijos',pagosmes:'Pagos del mes',seguridad:'Seguridad',notificaciones:'Notificaciones',cuenta:'Cuenta y nube',instalar:'Instalar la app',perfil:'Personalizar',patrimonio:'Patrimonio neto',nomina:'Calculadora de nómina',presupuesto:'Presupuesto',deudas:'Deudas y préstamos',cuentas:'Cuentas',categorias:'Categorías',datos:'Importar y respaldos'};
 function go(v,o){UI.view=v;if(o)Object.assign(UI,o);try{localStorage.setItem(UIKEY,JSON.stringify({view:v}))}catch(e){}render();window.scrollTo(0,0)}
 
 /* ============ charts ============ */
@@ -846,6 +868,23 @@ V.inicio={html(){
     ${o.spark?'<div class="hero-spark"><canvas id="c-spark" aria-label="Saldo de los últimos 90 días"></canvas></div>':'<div style="height:14px"></div>'}
     <div class="hero-flow"><div><span>Entró</span><b>+${fmtC(st.ing)}</b></div><div><span>Salió</span><b>−${fmtC(st.egr)}</b></div><div><span>Ahorro del mes</span><b>${ah===null?'—':pctTxt(ah)}</b></div></div>
   </section>`,
+    mosaico:()=>{
+    const ICN={mov:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',ana:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'};
+    const hide=o.ocultar&&!UI.reveal,M=v=>hide?'$ •••••':fmt(v);
+    const ps=patSeries(),pat=ps.length?ps[ps.length-1].total:d.total;
+    const lim=Object.entries(S.ppto).filter(([,v])=>v>0),limT=lim.reduce((a,[,v])=>a+v,0),limG=lim.reduce((a,[c])=>a+(d.byMonth[k]||[]).filter(x=>x.cat===c&&x.m<0).reduce((b,x)=>b-x.m,0),0);
+    const pend=pagosMes().filter(x=>!x.paid).length;
+    const sig=alertas()[0];
+    const ms=[];let mk=k;for(let i=0;i<6;i++){ms.unshift(mk);mk=addMonth(mk,-1)}
+    const eg=ms.map(m=>monthStats(m).egr),mx=Math.max(1,...eg);
+    const last=d.movs[0];
+    return`<div class="mos">
+    <button class="tile wide" data-go="patrimonio"><span class="tic">${ICON.pat}</span><span><span class="tk">Patrimonio neto</span><br><b class="tv">${M(pat)}</b></span><span class="tgo">›</span></button>
+    <button class="tile" data-go="presupuesto"><span class="tic">${ICON.ppto}</span><span class="tk">Presupuesto</span>${lim.length?`<b class="tv ${limG>limT?'neg':''}">${M(Math.abs(limT-limG))}</b><div class="bar"><i style="width:${Math.min(100,limG/limT*100)}%;background:var(--${limG>limT?'neg':limG/limT>=.8?'warn':'pos'})"></i></div><span class="small muted">${limG>limT?'te pasaste':'te quedan'} · ${pctTxt(limG/limT)} usado${pend?` · ${pend} pago${pend>1?'s':''} por pagar`:''}</span>`:`<span class="small muted">Define límites por categoría${pend?` · ${pend} pago${pend>1?'s':''} por pagar`:''}</span>`}</button>
+    <button class="tile" data-go="deudas"><span class="tic">${ICON.deuda}</span><span class="tk">Deudas</span><b class="tv neg">${M(debo)}</b><span class="small muted">Me deben <b class="pos">${M(meDeben)}</b>${sig?`<br>${esc(alertaTxt(sig))} · ${sig.d.txt}`:''}</span></button>
+    <button class="tile" data-go="analisis"><span class="tic">${ICN.ana}</span><span class="tk">Análisis · gastos del mes</span><b class="tv">${M(st.egr)}</b><div class="mbars" aria-hidden="true">${eg.map((v,i)=>`<i class="${i===5?'now':''}" style="height:${Math.max(6,v/mx*100)}%"></i>`).join('')}</div></button>
+    <button class="tile" data-go="movs"><span class="tic">${ICN.mov}</span><span class="tk">Movimientos</span><b class="tv">${st.n} este mes</b>${last?`<span class="small muted">Último: ${esc(last.con||last.cat)}<br><b class="num ${last.m>0?'pos':'neg'}">${last.m>0?'+':'−'}${fmtC(Math.abs(last.m))}</b></span>`:'<span class="small muted">Toca Agregar para el primero</span>'}</button>
+    </div>`},
     atajos:()=>atajosVisibles().lista.length?atajosStrip():'',
     cuentas:()=>`<div class="sec-h"><h2>Mis cuentas</h2><button class="link" data-go="cuentas">Gestionar</button></div>
   <div class="cards-x">${S.cuentas.map(c=>`<button class="acct" style="--acc:${c.color}" data-act="acctMovs" data-c="${esc(c.nombre)}"><span class="acct-name">${esc(c.nombre)}</span><span class="acct-bal">${o.ocultar&&!UI.reveal?'$ •••••':fmt(d.saldo[c.nombre]||0)}</span>${d.apart[c.nombre]&&!(o.ocultar&&!UI.reveal)?`<span class="acct-sub"><span>Disponible ${fmtC((d.saldo[c.nombre]||0)-d.apart[c.nombre])}</span><span>En metas ${fmtC(d.apart[c.nombre])}</span></span>`:''}</button>`).join('')}<button class="acct add" data-act="newCuenta">+ Cuenta</button></div>`,
@@ -2259,12 +2298,13 @@ V.seguridad={html(){const p=pinGet();
 mount(){const r=$('#pin-relock');if(r)r.onchange=()=>{const p=pinGet();p.relock=r.checked;pinSet(p)}}};
 
 /* ============ pantalla principal configurable ============ */
-const HOME_KEYS=['alerts','fijos','hero','atajos','cuentas','metas','lujo','ppto','compras','deudas','ult'];
-const HOME_COL={alerts:'right',fijos:'right',hero:'left',atajos:'left',cuentas:'left',lujo:'left',ppto:'right',deudas:'right',ult:'left',metas:'left',compras:'right'};
-const HOME_LBL={hello:['Saludo','Hola, tu nombre y la fecha'],alerts:['Pagos por atender','Deudas que vencen en 7 días'],fijos:['Pagos fijos por confirmar','Arriendo, servicios, etc.'],hero:['Tarjeta de saldo total','Tu saldo y lo que entró y salió'],atajos:['Registro rápido','Tus atajos de un toque'],cuentas:['Mis cuentas','Saldo de cada cuenta'],lujo:['Lujo vs. necesidad','Barra del mes'],ppto:['Presupuesto','Las 3 categorías más cerca del límite'],deudas:['Deudas y préstamos','Lo que debes y te deben'],metas:['Metas de ahorro','Progreso de tus metas'],compras:['Lista de compras','Anota rápido lo que hace falta'],ult:['Últimos movimientos','Lo más reciente que registraste']};
+const HOME_KEYS=['alerts','fijos','hero','cuentas','mosaico','atajos','metas','lujo','ppto','compras','deudas','ult'];
+const HOME_COL={alerts:'right',fijos:'right',hero:'left',atajos:'left',cuentas:'left',mosaico:'right',lujo:'left',ppto:'right',deudas:'right',ult:'left',metas:'left',compras:'right'};
+const HOME_LBL={hello:['Saludo','Hola, tu nombre y la fecha'],alerts:['Pagos por atender','Deudas que vencen en 7 días'],fijos:['Pagos fijos por confirmar','Arriendo, servicios, etc.'],hero:['Tarjeta de saldo total','Tu saldo y lo que entró y salió'],atajos:['Registro rápido','Tus atajos de un toque'],cuentas:['Mis cuentas','Saldo de cada cuenta'],mosaico:['Tarjetas del mosaico','Patrimonio, presupuesto, deudas, análisis y movimientos'],lujo:['Lujo vs. necesidad','Barra del mes'],ppto:['Presupuesto','Las 3 categorías más cerca del límite'],deudas:['Deudas y préstamos','Lo que debes y te deben'],metas:['Metas de ahorro','Progreso de tus metas'],compras:['Lista de compras','Anota rápido lo que hace falta'],ult:['Últimos movimientos','Lo más reciente que registraste']};
 function homeCfg(){
   const pf=S.perfil;let h=pf.home;
   if(!h||!Array.isArray(h.order))h=pf.home={order:[...HOME_KEYS],on:{},opt:{}};
+  if(h.v!==3){h.v=3;h.order=[...HOME_KEYS];['metas','lujo','ppto','compras','deudas','ult'].forEach(k=>h.on[k]=false);['alerts','fijos','hero','atajos','cuentas','mosaico'].forEach(k=>h.on[k]=true)}
   HOME_KEYS.forEach((k,i)=>{if(h.order.includes(k))return;const prev=HOME_KEYS.slice(0,i).reverse().find(p=>h.order.includes(p));h.order.splice(prev?h.order.indexOf(prev)+1:0,0,k)});h.order=h.order.filter(k=>HOME_KEYS.includes(k));
   ['hello',...HOME_KEYS].forEach(k=>{if(h.on[k]===undefined)h.on[k]=true});
   h.opt=Object.assign({spark:true,ocultar:false,ultN:6},h.opt||{});
@@ -2283,7 +2323,7 @@ function homeCfgHTML(){const h=homeCfg(),o=h.opt;
 
 /* ============ reseñas y sugerencias ============ */
 const CORREO_OPINIONES='fred.yricardo12@gmail.com';
-const APP_VERSION='2.17';
+const APP_VERSION='2.18';
 const MARK=`<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="43" r="12" fill="#E9BC55"/><circle cx="32" cy="43" r="7.5" fill="none" stroke="#1D285A" stroke-opacity=".28" stroke-width="2"/><path d="M32 31V21" stroke="#3FC48A" stroke-width="3.2" stroke-linecap="round"/><path d="M32 23C32 15 38 10 49 10C49 19 43 24 32 23Z" fill="#3FC48A"/><path d="M32 26C31 20 26 16 17 17C17 24 22 27 32 26Z" fill="#3FC48A" fill-opacity=".75"/></svg>`;
 function usoDesde(){let d=null;try{d=localStorage.getItem('organizado.desde')}catch(e){}
   if(!d){d=today();try{localStorage.setItem('organizado.desde',d)}catch(e){}}return d}
@@ -2396,6 +2436,7 @@ function pmDeshacerFijo(id){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
+  {v:'2.18',f:'2027-01-01',items:['Nuevo <b>inicio en mosaico</b>: arriba tu saldo (con la gráfica si la tienes activada) y tus cuentas, y debajo tarjetas claras de <b>Patrimonio, Presupuesto, Deudas, Análisis y Movimientos</b>. Toca una tarjeta para abrirla completa.','En el celular ya no hay barra inferior: <b>Agregar</b> es el botón dorado flotante y <b>Más</b> (metas, compras, pagos fijos, cuentas, respaldos…) está en el botón ⋯ de arriba. Desde cada sección vuelves al inicio con la flecha.','Tu Cartera se reorganizó una vez con este diseño; en Más › Personalizar puedes volver a activar Metas, Lista de compras, Lujo vs. necesidad y los últimos movimientos.']},
   {v:'2.17',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> dentro de Más › Presupuesto, en la pestaña «Pagos del mes» junto a los límites. Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
   {v:'2.16',f:'2027-01-01',items:['Arreglo: en deudas en cuotas mensuales ahora puedes <b>elegir la fecha de la primera cuota</b> (antes era automática y podía saltar un mes entero). Si ya pagaste antes de la fecha sugerida, ponla a mano y la próxima cuota se calcula bien, ej. día 4 → «4 ene» y no «4 feb».','El día de pago mensual sigue el día de la fecha que elijas.']},
   {v:'2.15',f:'2026-12-31',items:['Nuevo: <b>cuotas de valor distinto</b>. Al crear o editar una deuda en cuotas, abre «¿Alguna cuota es de otro valor?» y escribe el monto solo en las cuotas que cambian (ej. 400.000 normal y 1.000.000 en junio y diciembre). La app te muestra si la suma cuadra con el monto total.','El calendario, la lista de deudas y el botón «Pagar cuota» usan el valor propio de cada cuota.']},
@@ -2530,11 +2571,11 @@ function askNameOnOpen(next){
 /* ============ guía de uso ============ */
 const TOUR=[
   {t:'Bienvenido a <span class="tour-logo" style="font-size:inherit">ORGANIZADO<b>$</b></span>',p:'Tu billetera para saber en qué se va la plata. Te mostramos lo básico en 6 pasos; toma menos de un minuto.<br><br>Tus datos se guardan solo en este dispositivo. Nadie más los ve, ni siquiera quien te compartió el link.',name:true},
-  {sel:'.fab, .side-add',t:'Registra en segundos',p:'Toca + (en el computador, el botón Registrar o la tecla N) para anotar un gasto, un ingreso o un traspaso entre cuentas. Escribe el monto, elige la categoría y la cuenta, y guarda.'},
+  {sel:'.fab-float, .side-add',t:'Registra en segundos',p:'Toca Agregar (en el computador, el botón Registrar o la tecla N) para anotar un gasto, un ingreso o un traspaso entre cuentas. Escribe el monto, elige la categoría y la cuenta, y guarda.'},
   {sel:'.hero',view:'inicio',t:'Tu cartera',p:'Aquí ves cuánto tienes en total, cómo ha cambiado en los últimos 90 días y cuánto entró y salió este mes. Debajo están tus cuentas: toca una para ver sus movimientos.'},
-  {sel:'.tab[data-tab=movs], .snav[data-v=movs]',t:'Movimientos',p:'Todo lo que registras, día por día. Busca y filtra por cuenta o categoría. En el celular, desliza un movimiento a la izquierda para borrarlo o a la derecha para editarlo; también puedes tocarlo.'},
-  {sel:'.tab[data-tab=analisis], .snav[data-v=analisis]',t:'Análisis',p:'Gráficos de en qué gastas, ingresos contra gastos, lujo contra necesidad y qué día gastas más. Cambia entre mes, 3 meses, 12 meses o todo.'},
-  {sel:'.tab[data-tab=mas], .side-tools',t:'Más herramientas',p:'Patrimonio neto, calculadora de nómina, presupuesto con alertas, deudas con recordatorios de pago, y tus cuentas y categorías.'},
+  {sel:'.mos [data-go=movs], .snav[data-v=movs]',t:'Movimientos',p:'Todo lo que registras, día por día. Busca y filtra por cuenta o categoría. En el celular, desliza un movimiento a la izquierda para borrarlo o a la derecha para editarlo; también puedes tocarlo.'},
+  {sel:'.mos [data-go=analisis], .snav[data-v=analisis]',t:'Análisis',p:'Gráficos de en qué gastas, ingresos contra gastos, lujo contra necesidad y qué día gastas más. Cambia entre mes, 3 meses, 12 meses o todo.'},
+  {sel:'.top-mas, .side-tools',t:'Más herramientas',p:'Toca ⋯ arriba para ver metas, compras, patrimonio neto, calculadora de nómina, presupuesto con alertas, deudas con recordatorios de pago, y tus cuentas y categorías.'},
   {t:'¿Por dónde empiezas?',p:'',last:true}];
 let tourI=0,tourOn=false;
 function tourSeen(){try{return localStorage.getItem('organizado.tour')==='1'}catch(e){return false}}
@@ -2878,10 +2919,11 @@ const NARROW=new Set(['metas','compras','novedades','opinion','atajos','fijos','
 document.addEventListener('keydown',e=>{if(e.key!=='n'&&e.key!=='N')return;if(e.ctrlKey||e.metaKey||e.altKey||tourOn)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;if(!$('#sheet').hidden)return;e.preventDefault();openMovForm(null)});
 
 /* ============ render ============ */
+const BACKHOME=new Set(['movs','analisis','mas','presupuesto','deudas']);
 function renderTop(){
   const sub=TITLES[UI.view];
   const pv=UI.view==='patrimonio'||UI.view==='nomina';
-  $('#top').innerHTML=sub?`<button class="back" data-go="mas">${ICON.back}<span>${sub}</span></button>${pv?`<button class="iconbtn" data-act="togglePriv" aria-pressed="${UI.priv}" aria-label="${UI.priv?'Mostrar cifras':'Ocultar cifras'}" title="${UI.priv?'Mostrar cifras':'Ocultar cifras'}">${UI.priv?ICON.eyeOff:ICON.eye}</button>`:''}`:`<div class="logo" aria-label="ORGANIZADO$">${MARK}ORGANIZADO<b>$</b></div><div class="right"><span class="top-sub">${UI.view==='inicio'?'Mi cartera':UI.view==='movs'?'Movimientos':UI.view==='analisis'?'Análisis':'Más'}</span><button class="iconbtn" data-act="voz" aria-label="Dictar un movimiento" title="Dictar un movimiento">${VOZ_MIC}</button></div>`;
+  $('#top').innerHTML=sub?`<button class="back" data-go="${BACKHOME.has(UI.view)?'inicio':'mas'}">${ICON.back}<span>${sub}</span></button>${pv?`<button class="iconbtn" data-act="togglePriv" aria-pressed="${UI.priv}" aria-label="${UI.priv?'Mostrar cifras':'Ocultar cifras'}" title="${UI.priv?'Mostrar cifras':'Ocultar cifras'}">${UI.priv?ICON.eyeOff:ICON.eye}</button>`:''}`:`<div class="logo" aria-label="ORGANIZADO$">${MARK}ORGANIZADO<b>$</b></div><div class="right"><span class="top-sub">Mi cartera</span><button class="iconbtn top-mas" data-go="mas" aria-label="Más opciones" title="Más opciones">⋯</button><button class="iconbtn" data-act="voz" aria-label="Dictar un movimiento" title="Dictar un movimiento">${VOZ_MIC}</button></div>`;
 }
 function renderBanner(){
   let h='';
