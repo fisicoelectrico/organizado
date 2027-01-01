@@ -23,7 +23,7 @@ let fallas=0;const ok=(c,m)=>{console.log((c?'  ok  ':' FALLA ')+m);if(!c)fallas
       {id:4,con:'Sueldo',cat:'Salario',c:'Banco',m:3000000,dia:30,modo:'preguntar',desde:cm,ult:null}];
     S.deudas=[{id:10,persona:'Tarjeta',tipo:'debo',monto:1200000,f:addMonth(cm,-1)+'-01',prox:null,nota:'',abonos:[],plan:{n:12,cuota:420000,freq:'mensual',dia:20,primera:cm+'-20'}},
       {id:11,persona:'Amigo me debe',tipo:'me_deben',monto:50000,f:f(-3),prox:f(1),nota:'',abonos:[]}];
-    migrate();save();go('pagosmes')});
+    migrate();save();go('presupuesto',{pTab:'pagos'})});
   await p.waitForTimeout(200);
   const txt=()=>p.evaluate(()=>[...document.querySelectorAll('.pm-item,.stack')].map(e=>e.textContent).join(' '));
   let t=await txt();
@@ -52,13 +52,13 @@ let fallas=0;const ok=(c,m)=>{console.log((c?'  ok  ':' FALLA ')+m);if(!c)fallas
   await p.click('.pm-item:has-text("Tarjeta") .pm-chk');await p.waitForTimeout(200);
   ok(await p.isVisible('#a-m')&&(await p.inputValue('#a-m')).includes('420'),'deuda abre el abono con la cuota de 420.000');
   await p.selectOption('#a-c','Banco');await p.click('#a-ok');await p.waitForTimeout(200);
-  await p.evaluate(()=>{closeSheet();go('pagosmes')});await p.waitForTimeout(150);
+  await p.evaluate(()=>{closeSheet();go('presupuesto',{pTab:'pagos'})});await p.waitForTimeout(150);
   r=await p.evaluate(()=>({ab:S.deudas[0].abonos.length}));t=await txt();
   ok(r.ab===1&&/Ya pagados \(2\)/.test(t),'cuota pagada aparece en Ya pagados');
   {const u=await p.evaluate(()=>{const e=[...document.querySelectorAll('.stack')].map(x=>x.textContent).join(' ');const i=e.indexOf('undefined');return i<0?'':e.slice(Math.max(0,i-60),i+30)});ok(!u,'sin undefined '+u)}
   await p.click('[data-go=pagosmes], .menu-i[data-go=pagosmes]').catch(()=>{});
   await p.evaluate(()=>go('mas'));await p.waitForTimeout(150);
-  ok((await p.textContent('body')).includes('Pagos del mes'),'entrada en Más');
+  ok((await p.textContent('body')).includes('pagos del mes'),'Presupuesto en Más menciona pagos del mes');
   ok(p.errs.length===0,'sin errores de JS '+p.errs.join('|'));
-  await p.evaluate(()=>go('pagosmes'));await p.waitForTimeout(150);await p.screenshot({path:'/tmp/pm.png'});
+  await p.evaluate(()=>go('presupuesto',{pTab:'pagos'}));await p.waitForTimeout(150);await p.screenshot({path:'/tmp/pm.png'});
   await b.close();srv.close();console.log(fallas?fallas+' FALLAS':'Todo bien');process.exit(fallas?1:0)})();

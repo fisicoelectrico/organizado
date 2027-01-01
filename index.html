@@ -980,9 +980,8 @@ V.mas={html(){
   </div></div>
   <div class="sec-h"><h2>Organiza</h2></div>
   <div class="card" style="padding:4px 0"><div class="menu">
-    ${it('pagosmes','repetir','Pagos del mes',pmMenuTxt())}
     ${it('fijos','repetir','Pagos fijos','Arriendo, servicios y sueldo cada mes')}
-    ${it('presupuesto','ppto','Presupuesto','Límites por categoría y alertas')}
+    ${it('presupuesto','ppto','Presupuesto',pmMenuTxt())}
     ${it('deudas','deuda','Deudas y préstamos',alertas().length?`<span class="neg" style="font-weight:700">${alertas().length} pago${alertas().length>1?'s':''} por atender</span>`:'Lo que debes y lo que te deben')}
     ${it('cuentas','cuenta','Cuentas','Bancos, billeteras y efectivo')}
     ${it('categorias','cat','Categorías','Nombres y clasificación lujo / necesidad')}
@@ -1990,6 +1989,7 @@ const ACT={
   pmChk:el=>{const id=Number(el.dataset.id),paid=el.getAttribute('aria-label')==='Marcar como pendiente';
     if(el.dataset.tipo==='fijo'){paid?pmDeshacerFijo(id):pmPagarFijo(id)}else{paid?verDeuda(id):abonoForm(id,null)}},
   pmAbrir:el=>{const id=Number(el.dataset.id);if(el.dataset.tipo==='deuda')verDeuda(id);else{const i=S.fijos.findIndex(z=>z.id===id);if(i>=0)fijoForm(i)}},
+  pTab:el=>{UI.pTab=el.dataset.v;render()},
   pmTipo:el=>{UI.pmT=el.dataset.v;render()},
   pmSort:el=>{const v=el.dataset.v;if((UI.pmS||'fecha')===v)UI.pmD=(UI.pmD||'asc')==='asc'?'desc':'asc';else{UI.pmS=v;UI.pmD=v==='monto'?'desc':'asc'}render()},
   dTab:el=>{UI.dTab=el.dataset.v;render()},
@@ -2357,7 +2357,7 @@ function pagosMes(){
       out.push({tipo:'deuda',id:d.id,t:d.persona,sub:pl?'Cuota '+(i+1)+(pl.n?' de '+pl.n:''):'Deuda · saldo '+fmtC(sal),f:d.prox,m,paid:false})}}
   return out;
 }
-function pmMenuTxt(){const l=pagosMes(),p=l.filter(x=>!x.paid);return l.length?(p.length?`${p.length} por pagar · ${fmtC(p.reduce((a,x)=>a+x.m,0))}`:'Todo el mes al día'):'Qué ya pagaste y qué te falta este mes'}
+function pmMenuTxt(){const l=pagosMes(),p=l.filter(x=>!x.paid);return 'Límites por categoría y pagos del mes'+(l.length?(p.length?` · ${p.length} por pagar`:' · todo al día'):'')}
 function pmOrden(l){const s=UI.pmS||'fecha',dir=UI.pmD||'asc';
   return l.slice().sort((a,b)=>{const r=s==='monto'?a.m-b.m||a.f.localeCompare(b.f):a.f.localeCompare(b.f)||a.m-b.m;return dir==='desc'?-r:r})}
 V.pagosmes={html(){
@@ -2380,6 +2380,10 @@ V.pagosmes={html(){
   ${pend.length?pend.map(row).join(''):'<div class="pm-ok">🎉 No te queda nada pendiente</div>'}
   ${hec.length?`<div class="sec-h"><h2>Ya pagados (${hec.length})</h2><span class="small muted">${fmt(hec.reduce((a,x)=>a+x.m,0))}</span></div>${hec.map(row).join('')}`:''}
   <p class="small muted" style="margin:4px 2px">Marcar un pago fijo como pagado registra el gasto en su cuenta. En una deuda se abre el abono para que confirmes monto y cuenta.</p></div>`}};
+
+/* Presupuesto = límites por categoría + pagos del mes (pestañas) */
+{const limites=V.presupuesto.html;V.presupuesto.html=function(){const t=UI.pTab==='pagos'?'pagos':'limites',pend=pagosMes().filter(x=>!x.paid).length;
+  return`<div class="seg" style="margin-bottom:12px"><button data-act="pTab" data-v="limites" aria-pressed="${t==='limites'}">Límites</button><button data-act="pTab" data-v="pagos" aria-pressed="${t==='pagos'}">Pagos del mes${pend?' ('+pend+')':''}</button></div>`+(t==='pagos'?V.pagosmes.html():limites())}}
 function pmPagarFijo(id){
   const fj=S.fijos.find(z=>z.id===id);if(!fj)return;const k=fj.ult?addMonth(fj.ult,1):fj.desde;if(k>curMonth())return;
   const f0=fijoFecha(fj,k),f=f0>today()?today():f0,mv=fijoMov(fj,f),ult0=fj.ult;S.movs.push(mv);fj.ult=k;save();render();
@@ -2392,7 +2396,7 @@ function pmDeshacerFijo(id){
 
 /* ============ novedades de cada versión ============ */
 const CHANGELOG=[
-  {v:'2.17',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> (Más › Pagos del mes). Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
+  {v:'2.17',f:'2027-01-01',items:['Nuevo: <b>Pagos del mes</b> dentro de Más › Presupuesto, en la pestaña «Pagos del mes» junto a los límites. Ves en una lista todos los pagos fijos, facturas y cuotas de deudas del mes, cuánto ya pagaste y cuánto te falta. Toca el círculo de un pago para marcarlo como pagado: si es un pago fijo se registra el gasto (con opción de deshacer) y si es una deuda se abre el abono para registrar la cuota.','Ordena la lista tocando <b>Vence pronto</b> o <b>Más costoso</b>; tócalos otra vez para invertir el orden (de mayor a menor o de menor a mayor). También puedes ver solo Fijos o solo Deudas.']},
   {v:'2.16',f:'2027-01-01',items:['Arreglo: en deudas en cuotas mensuales ahora puedes <b>elegir la fecha de la primera cuota</b> (antes era automática y podía saltar un mes entero). Si ya pagaste antes de la fecha sugerida, ponla a mano y la próxima cuota se calcula bien, ej. día 4 → «4 ene» y no «4 feb».','El día de pago mensual sigue el día de la fecha que elijas.']},
   {v:'2.15',f:'2026-12-31',items:['Nuevo: <b>cuotas de valor distinto</b>. Al crear o editar una deuda en cuotas, abre «¿Alguna cuota es de otro valor?» y escribe el monto solo en las cuotas que cambian (ej. 400.000 normal y 1.000.000 en junio y diciembre). La app te muestra si la suma cuadra con el monto total.','El calendario, la lista de deudas y el botón «Pagar cuota» usan el valor propio de cada cuota.']},
   {v:'2.14',f:'2026-12-31',items:['Arreglo: en deudas en cuotas, la <b>primera cuota</b> ahora se calcula desde la <b>fecha del préstamo</b> y no desde hoy. Ej.: préstamo el 30 nov con pago el día 10 → primera cuota 10 dic; si ya pagaste esa, la siguiente es el 10 ene.','Al editar una deuda en cuotas, la fecha de la primera cuota se recalcula con esta regla.']},
